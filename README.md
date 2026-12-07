@@ -8,7 +8,7 @@ A cafe stamp card where the reward rule is a TapeOut logic chip on X Layer. Gues
 |---|---|
 | **Live app** | [tapeqr.vercel.app](https://tapeqr.vercel.app) (made for phones) |
 | **Check the record** | [/proof](https://tapeqr.vercel.app/proof) replays the whole log in your browser and reads X Layer directly |
-| **Staff desk** | [/desk](https://tapeqr.vercel.app/desk), PIN only |
+| **Staff desk** | [/desk](https://tapeqr.vercel.app/desk): sign in with a PIN, or press **Try the desk in a practice cafe** (no PIN) |
 | **Table card** | [/table](https://tapeqr.vercel.app/table), the printable QR for each table |
 | **Tape out the chip** | [/tapeout](https://tapeqr.vercel.app/tapeout), the builder's one-time page, signed in your own wallet |
 | **Chain** | X Layer mainnet (chain 196), adder processor `0xca6fa40e0b548aba9132f3f5050ee4c4c5eb7340`, circuit 13 |
@@ -22,6 +22,7 @@ You don't need a wallet, an app or an account.
 2. Open [/proof](https://tapeqr.vercel.app/proof) and press **Check the whole log**. Your browser checks every signature, replays every stamp through the chip and reads X Layer itself, without trusting the cafe's server for any of it.
 3. Paste your card code into **My stamps** to see your own entries in the public log. The log shows a keyed reference, never your code.
 4. Press **Ask X Layer** for a live call to the public adder circuit, the same one that re-checks each stamp.
+5. Open [/desk](https://tapeqr.vercel.app/desk) and press **Try the desk in a practice cafe**. You're signed in as the owner of a separate practice cafe, with a sample guest card on the counter. Give it a stamp, look at the owner report and add or remove staff. Practice data has its own log and keys and never touches the real cafe.
 
 ## What it looks like
 
@@ -116,6 +117,8 @@ Five wrong PINs from one address lock it out for 10 minutes, and 30 wrong PINs f
 
 The check and the log write happen under one storage lock, so two tills or two server instances can't both hand out the same reward. A card takes at most one stamp every 2 minutes.
 
+The practice cafe runs the same code on its own storage keys, with its own signing key and wallet, so nothing done there can reach the real log, cards or staff.
+
 Pages run under a strict CSP with no inline scripts or styles, and data is never inserted as HTML.
 
 The signing key, ref key and anchor wallet key are created once on the server and are never printed or committed. The anchor wallet only ever sends 0 OKB to itself. Guests and staff never sign anything; the only wallet step is the builder's one-time tape-out, confirmed in their own wallet.
@@ -145,7 +148,7 @@ npm test        # chip tests offline, then end to end against live X Layer
 npm start       # http://127.0.0.1:4173, prints the owner and staff PINs on first run
 ```
 
-Locally everything is stored in `data/kv.json`. Manage staff with `node staff.mjs add "Ana" staff 482193`, `node staff.mjs list` and `node staff.mjs remove "Ana"`.
+Locally everything is stored in `data/kv.json`. The owner can add, change and remove staff from the owner report on `/desk`, or from the command line with `node staff.mjs add "Ana" staff 482193`, `node staff.mjs list` and `node staff.mjs remove "Ana"`.
 
 Settings are environment variables:
 

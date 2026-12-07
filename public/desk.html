@@ -34,23 +34,32 @@
 
     <section class="hidden" id="setup">
       <div class="hero">
-        <p class="eyebrow" id="setup-eyebrow">First time here</p>
+        <p class="eyebrow" id="setup-eyebrow">New cafe · one-time setup</p>
         <h1 id="setup-title">Set up your <span class="hl">cafe</span></h1>
-        <p class="lead" id="setup-lead">Choose the owner's PIN. You'll use it to sign in, see the report and add your staff.</p>
+        <p class="lead" id="setup-lead">This cafe has no owner yet. If you're the owner, open the setup link you were sent, choose your PIN, and you're in.</p>
+      </div>
+      <div class="tiles four steady">
+        <div class="tile"><span class="step">01</span><h3>We send a link</h3><p class="muted">Whoever installs TapeQR for your cafe sends you a private setup link, once.</p></div>
+        <div class="tile"><span class="step">02</span><h3>You choose a PIN</h3><p class="muted">Open the link, type your name and a 6-digit PIN only you know.</p></div>
+        <div class="tile"><span class="step">03</span><h3>You add staff</h3><p class="muted">From your report, give each person their own PIN. They never need the link.</p></div>
+        <div class="tile"><span class="step">04</span><h3>Print and go</h3><p class="muted">Print the table card. Guests scan it; staff stamp at the till.</p></div>
       </div>
       <div class="panel narrow">
         <label for="su-code">Setup code</label>
-        <input id="su-code" autocomplete="off" placeholder="From the person who set up TapeQR for you">
+        <input id="su-code" autocomplete="off" placeholder="Filled in for you by the setup link">
+        <p class="muted small" id="su-code-note">No link? Ask whoever installed TapeQR for your cafe. If that's you, it's the <span class="mono">SETUP_CODE</span> you set when you deployed it.</p>
         <label for="su-name">Your name</label>
         <input id="su-name" maxlength="30" autocomplete="name">
         <label for="su-pin">Choose a 6-digit PIN</label>
         <input id="su-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
         <label for="su-pin2">Type the PIN again</label>
         <input id="su-pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
-        <p class="muted small">Whoever set up TapeQR for your cafe gives you this code once. If you set it up yourself, it's the <span class="mono">SETUP_CODE</span> you added on Vercel.</p>
         <button class="go" id="su-go">Save and sign in</button>
         <p class="msg bad" id="setup-msg" role="status"></p>
         <button class="link hidden" id="su-back">Back to sign in</button>
+        <div class="or"><span>just looking?</span></div>
+        <button class="alt" id="su-demo">Try the desk in a practice cafe</button>
+        <p class="muted small">For judges and visitors: no setup code or PIN, and nothing touches this cafe.</p>
       </div>
     </section>
 

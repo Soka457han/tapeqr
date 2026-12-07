@@ -159,10 +159,18 @@ function showSetup(recovery) {
   if (recovery) {
     $("setup-eyebrow").textContent = "Owner PIN reset";
     fill($("setup-title"), "Set a new owner ", Object.assign(document.createElement("span"), { className: "hl", textContent: "PIN" }));
-    $("setup-lead").textContent = "Use the setup code to set a new owner PIN. Type your name as it is on the staff list to replace your old PIN.";
+    $("setup-lead").textContent = "Forgot your PIN? Use your setup link or code to choose a new one. Type your name as it is on the staff list to replace the old PIN.";
   }
 }
 $("forgot").onclick = () => showSetup(true);
+$("su-demo").onclick = () => { $("setup").classList.add("hidden"); $("demo").click(); };
+// A setup link carries the code after "#", which the browser never sends to a server; fill it in, then drop it from the address bar.
+const linkCode = /(?:^|&)setup=([^&]+)/.exec(location.hash.slice(1))?.[1];
+if (linkCode) {
+  $("su-code").value = decodeURIComponent(linkCode);
+  history.replaceState(null, "", location.pathname);
+  $("su-code-note").textContent = "Filled in from your setup link.";
+}
 $("su-back").onclick = () => { $("setup").classList.add("hidden"); $("login").classList.remove("hidden"); };
 $("su-go").onclick = async () => {
   if ($("su-pin").value !== $("su-pin2").value) return say("setup-msg", "The two PINs don't match.", "bad");
@@ -182,6 +190,7 @@ api("/api/me").then(async (who) => {
   if (!who) {
     const s = await api("/api/setup").catch(() => null);
     if (s?.needed && s.available) showSetup(false);
+    else if (linkCode && s?.available) showSetup(true);
     if (!s?.available) $("forgot").classList.add("hidden");
   }
 }).catch(() => signedIn(null));

@@ -10,7 +10,8 @@
 <body class="light">
   <header class="top">
     <a class="brand" href="/"><span class="logo" aria-hidden="true"></span>TapeQR</a>
-    <nav><a href="/proof">Fair play</a></nav>
+    <nav aria-label="Main"><a href="/#how">How it works</a><a href="/#faq">Questions</a><a href="/proof">Fair play</a><a href="/table">Table card</a></nav>
+    <a class="pill signin" href="/desk">Staff &amp; owner sign in</a>
   </header>
   <main>
     <section class="hidden" id="start">
@@ -20,11 +21,6 @@
         <p class="lead" id="pitch"></p>
         <button class="big" id="new">Start my card</button>
         <p class="muted">No app and no sign-up. Your card stays on this phone.</p>
-      </div>
-      <div class="tiles compact gap">
-        <div class="tile"><div class="ico coffee" aria-hidden="true">☕</div><h2 class="h3">Show it at the till</h2><p class="muted">After you pay, staff scan the card on your screen.</p></div>
-        <div class="tile"><div class="ico lime" aria-hidden="true">●</div><h2 class="h3">Watch it fill</h2><p class="muted">Each visit adds a stamp, right here, within seconds.</p></div>
-        <div class="tile"><div class="ico ink" aria-hidden="true">★</div><h2 class="h3">Get the treat</h2><p class="muted">Fill the card and the reward is yours. Then it starts again.</p></div>
       </div>
       <div class="panel">
         <h2 class="h3">Already have a card code?</h2>
@@ -69,8 +65,32 @@
       </div>
     </section>
 
-    <p class="foot"><a href="/proof">How the stamp rule is kept fair</a></p>
-    <p class="foot">For the cafe: <a href="/desk">Staff desk</a> · <a href="/table">Table card</a> · <a href="/tapeout">Tape out the chip</a></p>
+
+    <section class="gap" id="how">
+      <h2>How it works</h2>
+      <div class="tiles four">
+        <div class="tile"><span class="step">01</span><h3>Scan the table</h3><p class="muted">Point your phone camera at the QR on your table and tap Start my card. No app, no sign-up.</p></div>
+        <div class="tile"><span class="step">02</span><h3>Show it at the till</h3><p class="muted">After you pay, staff scan the card on your screen. The stamp appears within seconds.</p></div>
+        <div class="tile"><span class="step">03</span><h3>Get the treat</h3><p class="muted">Fill the card and your reward is ready. Staff hand it over and a new card starts.</p></div>
+        <div class="tile"><span class="step">04</span><h3>Check it's fair</h3><p class="muted">The rule is a chip on X Layer and every stamp is in a signed public log. Anyone can check it on <a href="/proof">Fair play</a>.</p></div>
+      </div>
+    </section>
+
+    <section class="gap" id="faq">
+      <h2>Questions</h2>
+      <div class="panel faq">
+        <details><summary>Do I need an app, an account or crypto?</summary><p>No. The card works in your phone's browser. The X Layer part runs on the cafe's server, so guests and staff never need a wallet.</p></details>
+        <details><summary>What if I lose my phone or clear my browser?</summary><p>Type your card code on any phone to bring your stamps back. If you saved your first name and the last 4 digits of your phone, staff can also find your card at the till.</p></details>
+        <details><summary>Can my family share one card?</summary><p>Yes. Everyone who has the code can use the same card.</p></details>
+        <details><summary>How many stamps can I get per visit?</summary><p>One stamp per card every 2 minutes, so a double tap at the till can't add two by mistake.</p></details>
+        <details><summary>Can the cafe change the rule or remove my stamps?</summary><p>Not quietly. The rule is a logic chip, every stamp goes into a signed log where each line is linked to the one before, and the log's fingerprint is locked on X Layer every day. Paste your code on <a href="/proof">Fair play</a> to see your own stamps.</p></details>
+        <details><summary>What do you keep about me?</summary><p>A random card code and, only if you save them, your first name and the last 4 digits of your phone. The public log shows a scrambled reference, never your code or name.</p></details>
+        <details><summary>I work here. How do I give stamps?</summary><p>Tap Staff &amp; owner sign in at the top, enter your own PIN, then scan the guest's card and tap Give stamp. The owner's PIN also opens the report: returning guests, guests who haven't been back in 30 days, and stamps by staff member.</p></details>
+        <details><summary>I run a cafe. How do I start?</summary><p>Print the <a href="/table">table card</a> for each table and give each staff member a PIN. It's $9 a month after a free first month, and the code is open source if you'd rather run it yourself.</p></details>
+      </div>
+    </section>
+
+    <p class="foot">Builders: <a href="/tapeout">tape out the stamp chip</a> · <a href="https://github.com/Soka457han/tapeqr">source code</a></p>
   </main>
   <script src="card.js"></script>
   <script src="fx.js"></script>

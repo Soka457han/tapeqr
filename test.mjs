@@ -88,6 +88,29 @@ try {
   const forgedProof = { ...proof, signingKey: publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex") };
   await assert.rejects(verifyLog([forged], forgedProof, { online: false }), /count jumped/);
 
+  // the owner manages staff on the desk: add, unique PINs, remove signs out at once, can't remove yourself
+  assert.equal((await call("/api/desk/staff", { name: "Ana", role: "staff", pin: "482193" }, staff)).status, 401, "staff can't edit staff");
+  assert.ok((await call("/api/desk/staff", { name: "Ana", role: "staff", pin: "482193" }, owner)).body.some((p) => p.name === "Ana"));
+  assert.equal((await call("/api/desk/staff", { name: "Bo", role: "staff", pin: "482193" }, owner)).status, 409, "PINs are unique");
+  const ana = (await call("/api/login", { pin: "482193" })).cookie;
+  assert.equal((await call("/api/me", undefined, ana)).body.name, "Ana");
+  assert.equal((await call("/api/desk/staff/remove", { name: "Ana" }, owner)).status, 200);
+  assert.equal((await call("/api/me", undefined, ana)).body, null, "removed staff are signed out");
+  assert.equal((await call("/api/desk/staff/remove", { name: "Owner" }, owner)).status, 409, "the owner can't remove themselves");
+
+  // practice cafe: no PIN, its own sample card and log, and the real cafe never sees any of it
+  const logLines = async () => (await (await fetch(base + "/api/log")).text()).split("\n").length;
+  const realLog = await logLines();
+  const demoRes = await fetch(base + "/api/demo", { method: "POST" });
+  const demoCookie = demoRes.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  const demo = await demoRes.json();
+  assert.equal(demo.role, "owner");
+  assert.equal((await call("/api/desk/stamp", { code: demo.sample }, demoCookie)).body.count, 1, "practice stamp works");
+  assert.ok((await call("/api/desk/staff", undefined, demoCookie)).body.some((p) => p.name === "Practice owner"));
+  assert.equal((await call("/api/cards/" + demo.sample)).status, 404, "practice cards don't exist in the real cafe");
+  assert.equal(await logLines(), realLog, "real log untouched");
+  assert.equal((await call("/api/desk/report", undefined, owner + "; demo=1")).status, 401, "a real session doesn't open the practice cafe");
+
   // removing a staff member ends their session at once
   execFileSync(process.execPath, [join(import.meta.dirname, "staff.mjs"), "remove", "Staff 1"], { env: { ...process.env, DATA_DIR: dataDir } });
   assert.equal((await call("/api/desk/stamp", { code: card.code }, staff)).status, 401, "removed staff are signed out");
@@ -96,7 +119,7 @@ try {
   for (let i = 0; i < 20; i++) if ((await call("/api/cards", {})).status === 429) limited++;
   assert.ok(limited > 0, "card creation is rate limited");
   assert.equal((await fetch(base + "/..%2fserver.mjs")).status, 404);
-  console.log("ok: instant stamps, one reward for two tills, find by name, background X Layer checks, anchor wallet, verifier catches edits and forged counts, staff removal, rate limit");
+  console.log("ok: instant stamps, one reward for two tills, find by name, owner staff editor, practice cafe kept apart, background X Layer checks, anchor wallet, verifier catches edits and forged counts, staff removal, rate limit");
 } finally {
   server.kill();
   rmSync(dataDir, { recursive: true, force: true });

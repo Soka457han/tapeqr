@@ -298,3 +298,18 @@ button.link:hover { color: var(--bad); filter: none; }
 .faq details[open] summary::after { transform: rotate(45deg); background: var(--lime); color: var(--lime-ink); }
 .faq details p { margin: 0 0 16px; color: var(--muted); max-width: 62ch; }
 @media print { .top { display: none; } }
+
+/* desk: or-divider, practice banner, staff editor */
+.or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.85rem; margin: 18px 0 8px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.small { font-size: 0.85rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.practice { position: sticky; top: 72px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 8px 16px; background: var(--lime); color: var(--lime-ink); font-size: 0.9rem; font-weight: 600; text-align: center; }
+.practice button { min-height: 36px; padding: 4px 14px; border-radius: 999px; border: 1.5px solid var(--lime-ink); background: transparent; color: var(--lime-ink); font: inherit; font-size: 0.85rem; cursor: pointer; width: auto; }
+.addstaff { display: grid; grid-template-columns: 2fr 1fr 1.3fr auto; gap: 8px; align-items: center; margin-top: 10px; }
+.addstaff input, .addstaff select, .addstaff button { margin: 0; }
+select { min-height: 52px; border-radius: 12px; border: 1px solid #8e8e98; background: var(--white); font: inherit; font-size: 1rem; padding: 0 12px; color: var(--text); }
+select:focus { border-color: var(--black); outline: 3px solid rgba(200, 245, 58, 0.7); outline-offset: 0; }
+#staff-list button.link { min-height: 40px; }
+@media (max-width: 720px) { .addstaff { grid-template-columns: 1fr 1fr; } .addstaff #s-name, .addstaff button { grid-column: 1 / -1; } .practice { top: 108px; } }
+@media print { .practice { display: none; } }

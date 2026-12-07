@@ -2,6 +2,7 @@
 // so the rest of the app never knows which one it is talking to.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -42,7 +43,7 @@ const slice = (list, start, stop) => {
   return list.slice(a, b + 1);
 };
 
-export const kv = REMOTE
+const base = REMOTE
   ? {
       get: (k) => redis("GET", k),
       set: async (k, v, { nx = false, px } = {}) => (await redis("SET", k, v, ...(nx ? ["NX"] : []), ...(px ? ["PX", Math.max(1, Math.round(px))] : []))) === "OK",
@@ -86,6 +87,12 @@ export const kv = REMOTE
       hdel: async (k, f) => local((db) => { if (db.h[k]) delete db.h[k][f]; }),
       hgetall: async (k) => local((db) => ({ ...(db.h[k] || {}) })),
     };
+
+// Namespaces: the practice cafe runs the same code on keys starting "demo:", so it can never touch the real
+// log, cards, staff or keys. space.run("demo:", fn) puts everything fn does into that namespace.
+export const space = new AsyncLocalStorage();
+export const spaceName = () => space.getStore() || "";
+export const kv = Object.fromEntries(Object.entries(base).map(([name, fn]) => [name, (k, ...rest) => fn(spaceName() + k, ...rest)]));
 
 // One writer at a time across every server instance (two tills, two Vercel functions).
 export async function withLock(name, fn) {

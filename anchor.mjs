@@ -4,15 +4,19 @@
 import { JsonRpcProvider, Wallet } from "ethers";
 import { CHAIN_ID, RPCS } from "./circuit.mjs";
 import * as store from "./store.mjs";
-import { kv } from "./kv.mjs";
+import { kv, spaceName } from "./kv.mjs";
 
 // The wallet key is made once and kept in storage, like the signing key; it is never printed.
-let wallets = null;
-async function getWallets() {
-  if (wallets) return wallets;
+const walletsBySpace = new Map(); // the practice cafe gets its own (unfunded) wallet
+function getWallets() {
+  const name = spaceName();
+  if (!walletsBySpace.has(name)) walletsBySpace.set(name, loadWallets().catch((error) => { walletsBySpace.delete(name); throw error; }));
+  return walletsBySpace.get(name);
+}
+async function loadWallets() {
   await kv.set("key:anchor", Wallet.createRandom().privateKey, { nx: true });
   const key = await kv.get("key:anchor");
-  return (wallets = RPCS.map((url) => new Wallet(key, new JsonRpcProvider(url, CHAIN_ID, { staticNetwork: true }))));
+  return RPCS.map((url) => new Wallet(key, new JsonRpcProvider(url, CHAIN_ID, { staticNetwork: true })));
 }
 // Same wallet through each RPC node in turn: one node dropping a connection shouldn't stop anchoring.
 async function either(fn) {

@@ -1,24 +1,27 @@
 // Cards and the append-only stamp log, on kv.mjs (Upstash on Vercel, a file locally).
 // The log is the record: card counts are always rebuilt from it, never stored on their own.
 import { createHash, createHmac, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign } from "node:crypto";
-import { kv, withLock } from "./kv.mjs";
+import { kv, withLock, spaceName } from "./kv.mjs";
 
 // Keys are made once, on first use, and kept in storage. "nx" means two cold starts can't both make one.
 async function once(name, make) {
   await kv.set("key:" + name, make(), { nx: true });
   return kv.get("key:" + name);
 }
-let keys = null;
-async function getKeys() {
-  if (keys) return keys;
+const keysBySpace = new Map(); // each namespace (real cafe, practice cafe) has its own keys
+function getKeys() {
+  const name = spaceName();
+  if (!keysBySpace.has(name)) keysBySpace.set(name, loadKeys().catch((error) => { keysBySpace.delete(name); throw error; }));
+  return keysBySpace.get(name);
+}
+async function loadKeys() {
   const pem = await once("signing", () => generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }));
   const privateKey = createPrivateKey(pem);
-  keys = {
+  return {
     privateKey,
     publicKeyHex: createPublicKey(privateKey).export({ type: "spki", format: "der" }).subarray(-32).toString("hex"),
     ref: await once("ref", () => randomBytes(32).toString("hex")), // keys the card refs, so codes can't be brute-forced from the log
   };
-  return keys;
 }
 export const publicKeyHex = async () => (await getKeys()).publicKeyHex;
 
@@ -88,3 +91,12 @@ export async function transact(decide) {
   });
 }
 export const appendLog = (fields) => transact(() => fields);
+
+// Read-change-write of the staff list under its own lock, so two owners editing at once don't lose a change.
+export async function transactStaff(change) {
+  return withLock("staff", async () => {
+    const list = await change(JSON.parse((await kv.get("staff")) || "[]"));
+    await kv.set("staff", JSON.stringify(list));
+    return list;
+  });
+}

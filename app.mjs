@@ -8,7 +8,7 @@ import { waitUntil } from "@vercel/functions";
 import { crossCheck, knownVector, readChip, stepOnChain, CHAIN_ID, PROCESSOR, CIRCUIT_ID, FACTORY, RPCS } from "./circuit.mjs";
 import { buildStampCard, stepCard } from "./stampcard.mjs";
 import * as store from "./store.mjs";
-import { kv, REMOTE } from "./kv.mjs";
+import { kv, REMOTE, space, spaceName } from "./kv.mjs";
 import { anchorAddress, anchorIfDue, unanchored, ANCHOR_ON } from "./anchor.mjs";
 
 export const CAFE = process.env.CAFE_NAME || "Desert Cafe";
@@ -168,15 +168,18 @@ async function report() {
 
 // Checks every saved action on X Layer, oldest first. One run per instance at a time; a new action during
 // a run triggers another. On Vercel, waitUntil keeps the function alive until the check is written.
-let checking = null;
-let again = false;
+const runs = new Map(); // namespace -> { again }: one check run per cafe (real or practice) at a time
 function checkSoon() {
-  if (checking) return void (again = true);
-  checking = recheck().catch(() => {}).finally(() => {
-    checking = null;
-    if (again) { again = false; checkSoon(); }
+  const name = spaceName();
+  const run = runs.get(name);
+  if (run) return void (run.again = true);
+  const me = { again: false };
+  runs.set(name, me);
+  const done = recheck().catch(() => {}).finally(() => {
+    runs.delete(name);
+    if (me.again) checkSoon();
   });
-  waitUntil(checking);
+  waitUntil(done);
 }
 const checkedSeqs = (log) => new Set(log.filter((e) => e.kind === "recheck").map((e) => e.ref));
 export async function recheck() {
@@ -200,6 +203,56 @@ export async function recheck() {
 // The regular sweep: X Layer checks that didn't finish, then the anchor if one is due.
 export async function sweep() {
   return { ...(await recheck()), anchor: await anchorIfDue() };
+}
+
+// Owner's staff list: add (or change someone's PIN or role), list, remove. PINs stay unique and there is
+// always at least one owner. Changes take effect at once: who() re-reads the list on every request.
+async function addStaff({ name, role, pin }) {
+  name = String(name || "").trim().slice(0, 30);
+  pin = String(pin || "");
+  if (!name || !["owner", "staff"].includes(role)) throw fail(400, "a name and a role, please");
+  if (!/^\d{6}$/.test(pin)) throw fail(400, "the PIN must be 6 digits");
+  return store.transactStaff((list) => {
+    const rest = list.filter((p) => p.name !== name);
+    if (rest.some((p) => hashPin(pin, p.salt) === p.pinHash)) throw fail(409, "someone else already has that PIN; pick another");
+    const salt = randomBytes(16).toString("hex");
+    rest.push({ name, role, salt, pinHash: hashPin(pin, salt) });
+    if (!rest.some((p) => p.role === "owner")) throw fail(409, "keep at least one owner");
+    return rest;
+  });
+}
+async function removeStaff(name, by) {
+  if (name === by) throw fail(409, "you can't remove yourself while signed in");
+  return store.transactStaff((list) => {
+    if (!list.some((p) => p.name === name)) throw fail(404, "no one with that name");
+    const rest = list.filter((p) => p.name !== name);
+    if (!rest.some((p) => p.role === "owner")) throw fail(409, "keep at least one owner");
+    return rest;
+  });
+}
+const staffView = async () => (await staff()).map((p) => ({ name: p.name, role: p.role }));
+
+// Practice cafe for judges and new owners: same code, its own namespace, signed in as its owner without a PIN.
+const DEMO = "demo:";
+const inDemo = (req) => /(?:^|;\s*)demo=1(?:;|$)/.test(req.headers.cookie || "");
+const unguessable = () => ({ salt: randomBytes(16).toString("hex"), pinHash: randomBytes(32).toString("hex") }); // no PIN matches it
+async function enterDemo(req, res, ip) {
+  await limit(ip, "demo", 30, 3600e3);
+  return space.run(DEMO, async () => {
+    // the practice owner always exists, even after a visitor edits the practice staff list
+    await store.transactStaff((list) => {
+      const rest = list.filter((p) => p.name !== "Practice owner");
+      if (!rest.some((p) => p.name === "Practice staff")) rest.push({ name: "Practice staff", role: "staff", ...unguessable() });
+      return [{ name: "Practice owner", role: "owner", ...unguessable() }, ...rest];
+    });
+    const token = randomBytes(32).toString("hex");
+    await kv.set("sess:" + token, JSON.stringify({ name: "Practice owner", role: "owner", exp: Date.now() + 2 * 3600e3 }), { px: IDLE_MS });
+    const sample = await cardView(await store.createCard(), []); // a guest card to try the till on straight away
+    const secure = baseUrl(req).startsWith("https") ? "; Secure" : "";
+    return json(res, { name: "Practice owner", role: "owner", sample: sample.code }, 200, {
+      "set-cookie": [`desk=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7200${secure}`, `demo=1; SameSite=Strict; Path=/; Max-Age=7200${secure}`],
+    });
+  });
 }
 
 export async function route(req, res) {
@@ -269,6 +322,17 @@ export async function route(req, res) {
   if (get && path === "/api/desk/report") return await need(req, "owner"), json(res, await report());
   if (post && path === "/api/desk/recheck") return await need(req, "owner"), json(res, await recheck());
   if (post && path === "/api/desk/anchor") return await need(req, "owner"), json(res, (await anchorIfDue(true)) ?? { nothing: "no new entries since the last anchor" });
+  if (get && path === "/api/desk/staff") return await need(req, "owner"), json(res, await staffView());
+  if (post && path === "/api/desk/staff") {
+    await need(req, "owner");
+    await addStaff(await readBody(req));
+    return json(res, await staffView());
+  }
+  if (post && path === "/api/desk/staff/remove") {
+    const s = await need(req, "owner");
+    await removeStaff(String((await readBody(req)).name || ""), s.name);
+    return json(res, await staffView());
+  }
   if (get && path === "/api/desk/find") {
     await need(req, "staff");
     const codes = await store.findCards(String(url.searchParams.get("name") || "").trim(), String(url.searchParams.get("phone4") || "").trim());
@@ -302,7 +366,15 @@ export async function route(req, res) {
 
 export async function handle(req, res) {
   try {
-    await route(req, res);
+    const url = req.url.split("?")[0];
+    const ip = (process.env.VERCEL && req.headers["x-real-ip"]) || req.socket.remoteAddress;
+    if (req.method === "POST" && url === "/api/demo") return await enterDemo(req, res, ip);
+    if (req.method === "POST" && url === "/api/demo/leave") {
+      return json(res, { ok: true }, 200, { "set-cookie": ["desk=; Path=/; Max-Age=0", "demo=; Path=/; Max-Age=0"] });
+    }
+    // a visitor in the practice cafe sees only practice data; the real cafe and the cron never run in it
+    if (inDemo(req) && !url.startsWith("/api/cron")) await space.run(DEMO, () => route(req, res));
+    else await route(req, res);
   } catch (error) {
     const missing = error.code === "ENOENT";
     if (!error.status && !missing) console.log("request failed:", error.message);

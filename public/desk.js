@@ -20,7 +20,7 @@ function signedIn(who) {
   $("till").classList.toggle("hidden", !who);
   $("owner").classList.toggle("hidden", who?.role !== "owner");
   $("who").textContent = who ? who.name + (who.role === "owner" ? " · owner" : "") : "";
-  if (who?.role === "owner") loadReport();
+  if (who?.role === "owner") { loadReport(); loadStaff(); }
 }
 
 function showCard(view) {
@@ -86,6 +86,8 @@ async function loadReport() {
 
 $("signin").onclick = async () => {
   try {
+    if (/(?:^|;\s*)demo=1(?:;|$)/.test(document.cookie)) await api("/api/demo/leave", {}); // a real PIN signs in to the real cafe
+    document.querySelector(".practice")?.remove();
     signedIn(await api("/api/login", { pin: $("pin").value }));
     $("pin").value = "";
   } catch (error) {
@@ -149,3 +151,57 @@ $("f-look").onclick = async () => {
 };
 
 api("/api/me").then(signedIn).catch(() => signedIn(null));
+
+// Practice cafe: signs in as its owner without a PIN and puts a sample guest card on the counter.
+$("demo").onclick = async () => {
+  $("demo").classList.add("busy");
+  try {
+    const r = await api("/api/demo", {});
+    signedIn(r);
+    $("code").value = r.sample;
+    await find(r.sample);
+    say("till-msg", "Practice cafe: tap Give stamp to try it. Wait 2 minutes between stamps on one card, or start your own card on the home page.", "good");
+    window.dispatchEvent(new Event("tapeqr-demo"));
+  } catch (error) {
+    say("login-msg", error.message, "bad");
+  }
+  $("demo").classList.remove("busy");
+};
+
+// Owner: staff list
+function showStaff(list) {
+  fill($("staff-list"), ...list.map((p) => {
+    const tr = row(p.name, p.role === "owner" ? "Owner" : "Staff");
+    const td = document.createElement("td");
+    if (p.name !== me?.name) {
+      const b = document.createElement("button");
+      b.className = "link";
+      b.textContent = "Remove";
+      b.onclick = async () => {
+        if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Tap again to remove " + p.name; return; }
+        try {
+          showStaff(await api("/api/desk/staff/remove", { name: p.name }));
+          say("staff-msg", p.name + " removed and signed out.", "good");
+        } catch (error) {
+          say("staff-msg", error.message, "bad");
+        }
+      };
+      td.append(b);
+    } else td.textContent = "you";
+    tr.append(td);
+    return tr;
+  }));
+}
+async function loadStaff() {
+  try { showStaff(await api("/api/desk/staff")); } catch (error) { say("staff-msg", error.message, "bad"); }
+}
+$("s-add").onclick = async () => {
+  const name = $("s-name").value.trim();
+  try {
+    showStaff(await api("/api/desk/staff", { name, role: $("s-role").value, pin: $("s-pin").value }));
+    $("s-name").value = $("s-pin").value = "";
+    say("staff-msg", "Saved. " + name + " can sign in with that PIN now.", "good");
+  } catch (error) {
+    say("staff-msg", error.message, "bad");
+  }
+};

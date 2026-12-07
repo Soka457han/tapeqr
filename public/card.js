@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const KEY = "tapeqr-card";
+const KEY = /(?:^|;\s*)demo=1(?:;|$)/.test(document.cookie) ? "tapeqr-practice-card" : "tapeqr-card"; // a practice card never replaces your real one
 let code = localStorage.getItem(KEY);
 let shown = null; // last view on screen, to spot a new stamp
 

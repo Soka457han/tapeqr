@@ -25,6 +25,9 @@
         <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Your PIN" aria-label="PIN">
         <button class="go" id="signin">Sign in</button>
         <p class="msg bad" id="login-msg" role="status"></p>
+        <div class="or"><span>or</span></div>
+        <button class="alt" id="demo">Try the desk in a practice cafe</button>
+        <p class="muted small">No PIN needed. You get your own practice cafe with a sample guest card, and nothing touches this cafe's real stamps.</p>
       </div>
     </section>
 
@@ -78,6 +81,18 @@
           <p class="muted" id="anchor"></p>
           <button class="alt" id="anchor-now">Lock today's record now</button>
         </div>
+      </div>
+      <div class="gap" id="team">
+        <h3>Staff</h3>
+        <p class="muted">Each person signs in with their own 6-digit PIN. Adding a name that's already on the list changes their PIN or role, and removing someone signs them out at once.</p>
+        <table><thead><tr><th>Name</th><th>Role</th><th><span class="sr">Remove</span></th></tr></thead><tbody id="staff-list"></tbody></table>
+        <div class="addstaff">
+          <input id="s-name" placeholder="Name" maxlength="30" autocomplete="off" aria-label="Name">
+          <select id="s-role" aria-label="Role"><option value="staff">Staff</option><option value="owner">Owner</option></select>
+          <input id="s-pin" placeholder="6-digit PIN" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Their 6-digit PIN">
+          <button class="go" id="s-add">Save person</button>
+        </div>
+        <p class="msg" id="staff-msg" role="status"></p>
       </div>
       <h3 class="gap">Latest</h3>
       <table><thead><tr><th>When</th><th>Staff</th><th>What</th><th>Card</th><th>Now</th></tr></thead><tbody id="recent"></tbody></table>

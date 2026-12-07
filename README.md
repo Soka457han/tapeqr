@@ -160,20 +160,21 @@ Settings are environment variables:
 | `ANCHOR`, `ANCHOR_HOURS`, `ANCHOR_EVERY` | on, 24, 100 | anchoring |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | unset | Upstash Redis; used instead of the local file when set |
 | `CRON_SECRET` | unset | protects `/api/cron` on Vercel |
+| `STAFF_SEED` | unset | first staff for a new host, as hashes from `node staff.mjs seed` |
 
 ## Deploy your own (free)
 
 1. Fork this repo and import it on [Vercel](https://vercel.com/new). No build settings are needed.
 2. In the project, open **Storage** and add **Upstash Redis** on the free plan. It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
 3. Add `CRON_SECRET` (any long random string) and your `CAFE_NAME`, `REWARD` and `GOAL`, then redeploy.
-4. Add the first owner from your machine:
+4. Add the first owner from your machine. Copy `KV_REST_API_URL` and `KV_REST_API_TOKEN` from the Storage tab (Vercel won't pull sensitive values) into `.env.production.local`, then:
    ```bash
-   vercel env pull .env.local
-   node --env-file=.env.local staff.mjs add "Your name" owner 123456
+   node --env-file=.env.production.local staff.mjs add "Your name" owner 123456
    ```
+   If you'd rather not keep the token on your machine, set `STAFF_SEED` on Vercel to the output of `node staff.mjs seed "Your name" owner 123456`. It holds only salted hashes and is used once, while storage has no staff.
 5. Open `/desk`, sign in, and print `/table`.
 
-The server creates its keys on first use and keeps them in Redis. The owner report shows the anchor wallet's address; send it a little OKB on X Layer to turn on daily anchoring. To move from a local install, `node --env-file=.env.local migrate.mjs` copies your keys and staff across, and `--with-log` copies cards and the log too.
+The server creates its keys on first use and keeps them in Redis. The owner report shows the anchor wallet's address; send it a little OKB on X Layer to turn on daily anchoring. To move from a local install, `node --env-file=.env.production.local migrate.mjs` copies your keys and staff across, and `--with-log` copies cards and the log too.
 
 ## Files
 

@@ -38,8 +38,10 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 // Staff: one PIN per person, so every stamp names who gave it.
 const hashPin = (pin, salt) => scryptSync(String(pin), salt, 32).toString("hex");
 const staff = async () => JSON.parse((await kv.get("staff")) || "[]");
-// Local first run writes random PINs once and prints them. On Vercel nothing is printed to the logs:
-// the owner adds people with node staff.mjs against the same storage (see README).
+// First run on a hosted server: STAFF_SEED holds staff as salted scrypt hashes (made by
+// node staff.mjs seed), so no plain PIN is ever stored on the host. Used once, only while storage has no staff.
+if (process.env.STAFF_SEED && !(await kv.get("staff"))) await kv.set("staff", JSON.stringify(JSON.parse(process.env.STAFF_SEED)), { nx: true });
+// Local first run writes random PINs once and prints them. On Vercel nothing is printed to the logs.
 if (!REMOTE && !process.env.VERCEL && !(await kv.get("staff"))) {
   const people = [["Owner", "owner"], ["Staff 1", "staff"]].map(([name, role]) => {
     const pin = String(100000 + (randomBytes(4).readUInt32BE() % 900000));

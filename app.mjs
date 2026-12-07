@@ -38,9 +38,6 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 // Staff: one PIN per person, so every stamp names who gave it.
 const hashPin = (pin, salt) => scryptSync(String(pin), salt, 32).toString("hex");
 const staff = async () => JSON.parse((await kv.get("staff")) || "[]");
-// First run on a hosted server: STAFF_SEED holds staff as salted scrypt hashes (made by
-// node staff.mjs seed), so no plain PIN is ever stored on the host. Used once, only while storage has no staff.
-if (process.env.STAFF_SEED && !(await kv.get("staff"))) await kv.set("staff", JSON.stringify(JSON.parse(process.env.STAFF_SEED)), { nx: true });
 // Local first run writes random PINs once and prints them. On Vercel nothing is printed to the logs.
 if (!REMOTE && !process.env.VERCEL && !process.env.SETUP_CODE && !(await kv.get("staff"))) {
   const people = [["Owner", "owner"], ["Staff 1", "staff"]].map(([name, role]) => {
@@ -319,7 +316,9 @@ export async function route(req, res) {
     // caps guessing even when the attacker rotates IPs
     if (Number(await kv.get("fail:all")) >= 30) throw fail(429, "too many wrong PINs on this desk, wait 10 minutes");
     const pin = String((await readBody(req)).pin || "");
-    const person = (await staff()).find((p) => timingSafeEqual(Buffer.from(hashPin(pin, p.salt), "hex"), Buffer.from(p.pinHash, "hex")));
+    const people = await staff();
+    if (!people.length) throw fail(409, "this cafe isn't set up yet");
+    const person = people.find((p) => timingSafeEqual(Buffer.from(hashPin(pin, p.salt), "hex"), Buffer.from(p.pinHash, "hex")));
     if (!person) {
       await kv.incr("fail:" + ip, 6e5);
       await kv.incr("fail:all", 6e5);
@@ -394,6 +393,7 @@ export async function handle(req, res) {
     const url = req.url.split("?")[0];
     const ip = (process.env.VERCEL && req.headers["x-real-ip"]) || req.socket.remoteAddress;
     if (req.method === "POST" && url === "/api/demo") return await enterDemo(req, res, ip);
+    if (url === "/api/setup") return await route(req, res); // always the real cafe, even from a browser that tried the practice one
     if (req.method === "POST" && url === "/api/demo/leave") {
       return json(res, { ok: true }, 200, { "set-cookie": ["desk=; Path=/; Max-Age=0", "demo=; Path=/; Max-Age=0"] });
     }

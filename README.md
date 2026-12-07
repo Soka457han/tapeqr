@@ -164,7 +164,6 @@ Settings are environment variables:
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | unset | Upstash Redis; used instead of the local file when set |
 | `CRON_SECRET` | unset | protects `/api/cron` on Vercel |
 | `SETUP_CODE` | unset | lets the owner set up, or reset, their PIN in the browser; without it that's switched off |
-| `STAFF_SEED` | unset | first staff for a new host, as hashes from `node staff.mjs seed` |
 
 ## Deploy your own (free)
 

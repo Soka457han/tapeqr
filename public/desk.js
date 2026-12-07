@@ -91,6 +91,7 @@ $("signin").onclick = async () => {
     signedIn(await api("/api/login", { pin: $("pin").value }));
     $("pin").value = "";
   } catch (error) {
+    if (/isn't set up/.test(error.message)) return showSetup(false); // first visit: set up, don't sign in
     say("login-msg", error.message, "bad");
   }
 };

@@ -19,6 +19,7 @@ function show(view, offline) {
   $("card").classList.remove("hidden");
   $("forget-sure").classList.add("hidden");
   $("cafe").textContent = view.cafe;
+  $("card-cafe").textContent = view.cafe;
   const left = view.goal - view.count;
   $("left").textContent = view.unlocked ? "You earned it." : `${left} more for ${view.reward}`;
   $("ready").classList.toggle("hidden", !view.unlocked);

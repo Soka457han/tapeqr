@@ -22,12 +22,12 @@
         <p class="muted">No app and no sign-up. Your card stays on this phone.</p>
       </div>
       <div class="tiles compact gap">
-        <div class="tile"><div class="ico coffee" aria-hidden="true">☕</div><h3>Show it at the till</h3><p class="muted">After you pay, staff scan the card on your screen.</p></div>
-        <div class="tile"><div class="ico lime" aria-hidden="true">●</div><h3>Watch it fill</h3><p class="muted">Each visit adds a stamp, right here, within seconds.</p></div>
-        <div class="tile"><div class="ico ink" aria-hidden="true">★</div><h3>Get the treat</h3><p class="muted">Fill the card and the reward is yours. Then it starts again.</p></div>
+        <div class="tile"><div class="ico coffee" aria-hidden="true">☕</div><h2 class="h3">Show it at the till</h2><p class="muted">After you pay, staff scan the card on your screen.</p></div>
+        <div class="tile"><div class="ico lime" aria-hidden="true">●</div><h2 class="h3">Watch it fill</h2><p class="muted">Each visit adds a stamp, right here, within seconds.</p></div>
+        <div class="tile"><div class="ico ink" aria-hidden="true">★</div><h2 class="h3">Get the treat</h2><p class="muted">Fill the card and the reward is yours. Then it starts again.</p></div>
       </div>
       <div class="panel">
-        <h3>Already have a card code?</h3>
+        <h2 class="h3">Already have a card code?</h2>
         <input id="restore-code" placeholder="ABCD-2345" autocomplete="off" autocapitalize="characters" aria-label="Card code">
         <button class="alt" id="restore">Bring my stamps back</button>
         <p class="msg" id="start-msg" role="status"></p>
@@ -37,7 +37,7 @@
     <section class="hidden" id="card">
       <div class="ready hidden" id="ready"></div>
       <div class="loyalty">
-        <p class="eyebrow">Stamp card</p>
+        <p class="eyebrow" id="card-cafe">Stamp card</p>
         <h1 id="left"></h1>
         <div class="dots" id="dots" aria-label="stamps"></div>
         <div class="bar" aria-hidden="true"><i id="bar"></i></div>
@@ -52,13 +52,13 @@
         <p class="muted">This code brings your stamps back on a new phone, and your family can use the same card.</p>
         <button class="alt" id="copy">Copy my code</button>
         <div class="save hidden" id="save">
-          <h3>Save your card</h3>
+          <h2 class="h3">Save your card</h2>
           <p class="muted">If this phone clears its browser, staff can still find your card by your first name and the last 4 digits of your phone.</p>
           <input id="p-name" placeholder="First name" autocomplete="given-name" aria-label="First name" maxlength="30">
           <input id="p-phone" placeholder="Last 4 digits of your phone" inputmode="numeric" maxlength="4" aria-label="Last 4 digits of your phone">
           <button class="go" id="p-save">Save</button>
         </div>
-        <button class="alt" id="forget">Use a different card on this phone</button>
+        <button class="link" id="forget">Use a different card on this phone</button>
         <div class="hidden" id="forget-sure">
           <p>Your stamps stay on your code <b id="forget-code"></b>. Remove this card from this phone?</p>
           <div class="row">

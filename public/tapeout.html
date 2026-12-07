@@ -20,16 +20,16 @@
       <p class="lead">This puts the chip on X Layer for good. Your wallet pays the TapeOut fee and burns one gate token per gate, and you get the circuit NFT. Guests and staff never need a wallet. This page signs nothing itself: your wallet shows the transaction and you decide.</p>
     </div>
     <pre id="chip"></pre>
-    <div class="tiles gap">
+    <div class="tiles gap steady">
       <div class="tile">
         <span class="step">01</span>
-        <h3>Connect</h3>
+        <h2 class="h3">Connect</h2>
         <p class="muted">OKX Wallet or any EVM wallet, switched to X Layer.</p>
         <button class="go" id="connect">Connect wallet</button>
       </div>
       <div class="tile">
         <span class="step">02</span>
-        <h3>Check</h3>
+        <h2 class="h3">Check</h2>
         <label class="muted" for="processor">Processor (you need its gate tokens)</label>
         <input id="processor" value="0xca6fa40e0b548aba9132f3f5050ee4c4c5eb7340" autocomplete="off">
         <button class="alt" id="check" disabled>Check what's needed</button>
@@ -37,7 +37,7 @@
       </div>
       <div class="tile">
         <span class="step">03</span>
-        <h3>Tape out</h3>
+        <h2 class="h3">Tape out</h2>
         <p class="muted">Only enabled after the dry run passes. Your wallet asks you to confirm.</p>
         <button class="go" id="send" disabled>Tape out</button>
         <pre id="result" role="status"></pre>

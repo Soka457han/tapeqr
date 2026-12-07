@@ -25,13 +25,13 @@
     </nav>
 
     <div class="tiles" id="how">
-      <div class="tile"><div class="ico ink" aria-hidden="true">▦</div><h3>A real logic chip</h3><p class="muted">The rule is wired into <b id="gates"></b> gates in TapeOut's TAP-02 format. Four memory cells hold your count, and each staff action is one beat of the chip.</p></div>
-      <div class="tile"><div class="ico ink" aria-hidden="true">≡</div><h3>A log that can't be edited</h3><p class="muted">Every stamp is written to a log. Each line links to the one before and the cafe signs it.</p></div>
-      <div class="tile"><div class="ico lime" aria-hidden="true">◆</div><h3>Locked on X Layer daily</h3><p class="muted">The cafe's server writes the log's latest fingerprint to X Layer, so nobody can quietly change "<span id="goal"></span> stamps", the cafe included.</p></div>
+      <div class="tile"><div class="ico ink" aria-hidden="true">▦</div><h2 class="h3">A real logic chip</h2><p class="muted">The rule is wired into <b id="gates"></b> gates in TapeOut's TAP-02 format. Four memory cells hold your count, and each staff action is one beat of the chip.</p></div>
+      <div class="tile"><div class="ico ink" aria-hidden="true">≡</div><h2 class="h3">A log that can't be edited</h2><p class="muted">Every stamp is written to a log. Each line links to the one before and the cafe signs it.</p></div>
+      <div class="tile"><div class="ico lime" aria-hidden="true">◆</div><h2 class="h3">Locked on X Layer daily</h2><p class="muted">The cafe's server writes the log's latest fingerprint to X Layer, so nobody can quietly change "<span id="goal"></span> stamps", the cafe included.</p></div>
     </div>
 
     <h2 class="gap" id="check">Check it yourself</h2>
-    <div class="tiles">
+    <div class="tiles steady">
       <div class="tile">
         <span class="step">01</span>
         <h3>The whole log</h3>
@@ -55,11 +55,11 @@
       </div>
     </div>
 
-    <section class="panel gap" id="builders">
+    <section class="panel gap steady" id="builders">
       <p class="eyebrow">For builders and judges</p>
       <pre id="facts"></pre>
       <p class="muted">The stamp chip is ready to tape out: the netlist below can be sent to <span class="mono">tapeout(netlist, 2, 6)</span> on an X Layer processor as is. Once taped out, every stamp is re-run on the real chip with <span class="mono">step()</span>, and this page reads the netlist from X Layer instead of from the cafe. Until then the server runs it with the TAP-02 reference rules (checked against TapeOut's official test vectors) and X Layer's public adder re-runs every result. Raw log: <a href="/api/log">/api/log</a>.</p>
-      <pre id="netlist"></pre>
+      <details><summary>Show the chip's netlist (hex)</summary><pre id="netlist"></pre></details>
     </section>
   </main>
   <script type="module" src="proof.js"></script>

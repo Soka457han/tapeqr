@@ -11,14 +11,20 @@ export const MAX_GOAL = 15;
 
 export function buildStampCard(goal) {
   if (!Number.isInteger(goal) || goal < 2 || goal > MAX_GOAL) throw new Error("goal must be 2 to " + MAX_GOAL);
-  const recs = [];
-  let next = 2 + N_IN;
-  const emit = (op, ins) => { recs.push({ op, ins }); return next++; };
+  // Gates are built as a graph first (identical gates shared, double NOTs removed), then numbered
+  // so the 6 outputs come last without padding: an output that other gates also read is re-emitted once.
   const ZERO = 0, ONE = 1, STAMP = 2, REDEEM = 3;
-
-  const q = [0, 1, 2, 3].map(() => emit(1, [ZERO])); // latches first; d wired at the end
-  const nand = (a, b) => emit(0, [a, b]);
-  const not = (a) => nand(a, a);
+  const q = [4, 5, 6, 7]; // latches are the first records; d is wired at the end
+  const seen = new Map();
+  let made = 0;
+  const nand = (a, b) => {
+    const [x, y] = [a, b].sort((m, n) => key(m) - key(n));
+    const k = key(x) + "," + key(y);
+    if (!seen.has(k)) seen.set(k, { a: x, b: y, key: 100 + made++ });
+    return seen.get(k);
+  };
+  const key = (s) => (typeof s === "number" ? s : s.key);
+  const not = (a) => (typeof a === "object" && a.a === a.b ? a.a : nand(a, a));
   const and = (a, b) => (a === ONE ? b : b === ONE ? a : not(nand(a, b)));
   const or = (a, b) => (a === ONE || b === ONE ? ONE : nand(not(a), not(b)));
   const xor = (a, b) => { const t = nand(a, b); return nand(nand(a, t), nand(b, t)); };
@@ -40,10 +46,27 @@ export function buildStampCard(goal) {
   const nextCount = q.map((qi, i) => and(mux(doInc, qi, inc[i]), keepIfNoReset));
   const outs = [...nextCount, atLeastGoal(nextCount), or(doReset, doInc)];
 
-  // outputs must be the last N_OUT signals: invert now, invert back as the final records
-  const inverted = outs.map(not);
-  const finals = inverted.map(not);
-  q.forEach((_, i) => { recs[i].ins = [finals[i]]; });
+  const readBy = new Set();
+  const walk = (n) => { if (typeof n !== "object" || n.walked) return; n.walked = true; for (const s of [n.a, n.b]) { if (typeof s === "object") readBy.add(s); walk(s); } };
+  outs.forEach(walk);
+  const finals = outs.map((o, i) => {
+    const repeated = outs.indexOf(o) !== i;
+    if (typeof o === "object" && !readBy.has(o) && !repeated) return o;
+    const src = typeof o === "object" ? o : not(o); // a constant or latch output needs a gate of its own
+    return { a: typeof o === "object" ? o.a : src, b: typeof o === "object" ? o.b : src, key: -1 };
+  });
+  const recs = q.map(() => ({ op: 1, ins: [0] }));
+  const id = (s) => (typeof s === "number" ? s : s.id);
+  const place = (n) => {
+    if (typeof n !== "object" || n.id !== undefined) return;
+    place(n.a); place(n.b);
+    n.id = 2 + N_IN + recs.length;
+    recs.push({ op: 0, ins: [n.a, n.b] });
+  };
+  for (const f of finals) { place(f.a); place(f.b); }
+  for (const f of finals) { f.id = 2 + N_IN + recs.length; recs.push({ op: 0, ins: [f.a, f.b] }); }
+  for (const r of recs) r.ins = r.ins.map(id);
+  q.forEach((_, i) => { recs[i].ins = [finals[i].id]; });
 
   const bytes = new Uint8Array(recs.reduce((n, r) => n + 1 + 3 * r.ins.length, 0));
   let p = 0;

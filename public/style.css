@@ -52,3 +52,7 @@ video { width: 100%; border-radius: 12px; background: #000; }
 .print { background: var(--paper); color: var(--ink); max-width: 420px; margin: 24px auto; padding: 28px; border-radius: 18px; text-align: center; }
 @media print { body { background: none; } .print { box-shadow: none; } .noprint { display: none; } }
 .gap { margin-top: 16px; }
+.save { border: 2px dashed var(--ink); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.dot.new { animation: pop 0.6s ease-out; }
+@keyframes pop { 0% { transform: scale(0.4); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .dot.new { animation: none; } }

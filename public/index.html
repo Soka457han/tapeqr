@@ -29,9 +29,21 @@
       <p>Show this at the till after you pay:</p>
       <img class="qr" id="qr" alt="Your card QR code">
       <p class="code" id="code"></p>
-      <p class="muted">Keep this code. It brings your stamps back on a new phone, and your family can use the same card.</p>
+      <p class="muted">This code brings your stamps back on a new phone, and your family can use the same card.</p>
+      <button class="alt" id="copy">Copy my code</button>
+      <div class="save hidden" id="save">
+        <p><b>Save your card.</b> If this phone clears its browser, staff can still find your card by your first name and the last 4 digits of your phone.</p>
+        <input id="p-name" placeholder="First name" autocomplete="given-name" aria-label="First name" maxlength="30">
+        <input id="p-phone" placeholder="Last 4 digits of your phone" inputmode="numeric" maxlength="4" aria-label="Last 4 digits of your phone">
+        <button id="p-save">Save</button>
+      </div>
       <p class="msg" id="card-msg" role="status"></p>
       <button class="alt" id="forget">Use a different card on this phone</button>
+      <div class="hidden" id="forget-sure">
+        <p>Your stamps stay on your code <b id="forget-code"></b>. Remove this card from this phone?</p>
+        <button class="alt" id="forget-yes">Yes, remove it from this phone</button>
+        <button id="forget-no">Keep my card</button>
+      </div>
     </section>
 
     <p class="foot"><a href="/proof">How the stamp rule is kept fair</a></p>

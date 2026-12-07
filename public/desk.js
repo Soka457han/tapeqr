@@ -11,6 +11,7 @@ async function api(path, body) {
 const say = (id, text, kind = "") => { $(id).textContent = text; $(id).className = "msg " + kind; };
 const cell = (text) => { const td = document.createElement("td"); td.textContent = text; return td; };
 const row = (...cells) => { const tr = document.createElement("tr"); tr.append(...cells.map(cell)); return tr; };
+const fill = (el, ...nodes) => { el.textContent = ""; el.append(...nodes); }; // older tablets lack replaceChildren
 const time = (iso) => new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
 function signedIn(who) {
@@ -47,8 +48,7 @@ async function act(action) {
     const view = await api("/api/desk/" + action, { code: current });
     showCard(view);
     if (action === "stamp") $("stamp").disabled = true; // one stamp per visit; next guest re-enables it
-    const note = view.entry.chainChecked ? "" : " (saved; chain check later)";
-    say("till-msg", (action === "stamp" ? "Stamped. " : "Reward given. ") + view.count + " of " + view.goal + note, "good");
+    say("till-msg", (action === "stamp" ? "Stamped. " : "Reward given. ") + view.count + " of " + view.goal, "good");
     if (me.role === "owner") loadReport();
   } catch (error) {
     say("till-msg", error.message, "bad");
@@ -60,7 +60,7 @@ async function loadReport() {
   try {
     const r = await api("/api/desk/report");
     const stats = [["Cards", r.cards], ["Came back (2+ stamps)", r.returning], ["Active, last 30 days", r.activeLast30], ["Not back in 30 days", r.notBackIn30], ["Stamps today", r.stampsToday], ["Stamps, 7 days", r.stamps7d], ["Rewards, 7 days", r.rewards7d], ["Rewards, all time", r.rewardsAll]];
-    $("stats").replaceChildren(...stats.map(([label, n]) => {
+    fill($("stats"), ...stats.map(([label, n]) => {
       const d = document.createElement("div");
       d.className = "stat";
       const b = document.createElement("b");
@@ -68,9 +68,14 @@ async function loadReport() {
       d.append(b, label);
       return d;
     }));
-    $("by-staff").replaceChildren(...Object.entries(r.byStaff7d).map(([name, n]) => row(name, n)));
-    $("recent").replaceChildren(...r.recent.map((e) => row(time(e.at), e.staff, e.action === "stamp" ? "stamp" : "reward", e.card, e.after)));
+    fill($("by-staff"), ...Object.entries(r.byStaff7d).map(([name, n]) => row(name, n)));
+    fill($("recent"), ...r.recent.map((e) => row(time(e.at), e.staff, e.action === "stamp" ? "stamp" : "reward", e.card, e.after)));
+    $("checks").textContent = r.failedChecks
+      ? `⚠ ${r.failedChecks} stamps did not match the public check. Contact support.`
+      : r.pendingChecks ? `${r.pendingChecks} stamps are waiting for their public check (it retries by itself).` : "Every stamp has passed its public check.";
     $("recheck").classList.toggle("hidden", r.pendingChecks === 0);
+    $("anchor").textContent = !r.anchor.on ? "Daily record lock is off." :
+      `Record last locked: ${r.anchor.last ? time(r.anchor.last) : "not yet"}. ${r.anchor.waiting} new entries since. It locks itself daily; it needs a little OKB at ${r.anchor.address} to pay the fee.`;
   } catch (error) {
     say("owner-msg", error.message, "bad");
   }
@@ -92,7 +97,7 @@ $("stamp").onclick = () => act("stamp");
 $("redeem").onclick = () => act("redeem");
 $("recheck").onclick = async () => {
   const r = await api("/api/desk/recheck", {});
-  say("owner-msg", `Checked ${r.rechecked} saved stamps on X Layer.`, "good");
+  say("owner-msg", `Checked ${r.rechecked} waiting stamps.`, "good");
   loadReport();
 };
 
@@ -117,6 +122,26 @@ $("scan").onclick = async () => {
     tick();
   } catch {
     say("till-msg", "Camera not available. Type the code instead.", "bad");
+  }
+};
+
+$("anchor-now").onclick = async () => {
+  try {
+    const r = await api("/api/desk/anchor", {});
+    say("owner-msg", r.seq !== undefined ? "Locked. The record is now on X Layer." : r.waiting || r.nothing || r.error, r.seq !== undefined ? "good" : "bad");
+  } catch (error) {
+    say("owner-msg", error.message, "bad");
+  }
+  loadReport();
+};
+$("f-look").onclick = async () => {
+  try {
+    const found = await api(`/api/desk/find?name=${encodeURIComponent($("f-name").value)}&phone4=${encodeURIComponent($("f-phone").value)}`);
+    if (!found.length) return say("till-msg", "No card with that name and phone digits.", "bad");
+    showCard(found[0]);
+    say("till-msg", found.length > 1 ? `${found.length} cards match; showing the first (${found[0].name}).` : "Found " + found[0].name + "'s card.", "good");
+  } catch (error) {
+    say("till-msg", error.message, "bad");
   }
 };
 

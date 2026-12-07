@@ -1,0 +1,15 @@
+{
+  "name": "tapeqr",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A table QR whose bill total is a live TapeOut circuit on X Layer.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}

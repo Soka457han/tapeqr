@@ -1,0 +1,138 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #1a120b;
+      color: #1a120b;
+      font-family: "Playfair Display", Georgia, serif;
+    }
+    .stage {
+      position: absolute;
+      left: 160px;
+      right: 160px;
+      top: 120px;
+      bottom: 120px;
+    }
+    .card, .phone {
+      position: absolute;
+      top: 40px;
+      width: 720px;
+      background: #f3e6d0;
+      border-radius: 28px;
+      padding: 48px 52px;
+    }
+    .card { left: 0; height: 760px; }
+    .phone { right: 0; height: 760px; }
+    .kicker {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 28px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+    h1 {
+      font-weight: 500;
+      font-size: 64px;
+      line-height: 1.05;
+      margin-top: 18px;
+    }
+    .qr {
+      width: 280px;
+      height: 280px;
+      margin-top: 36px;
+      background:
+        linear-gradient(#1a120b, #1a120b) 0 0 / 36px 36px,
+        linear-gradient(#1a120b, #1a120b) 244px 0 / 36px 36px,
+        linear-gradient(#1a120b, #1a120b) 0 244px / 36px 36px,
+        linear-gradient(#1a120b, #1a120b) 244px 244px / 36px 36px,
+        repeating-linear-gradient(90deg, #1a120b 0 18px, transparent 18px 36px),
+        repeating-linear-gradient(#1a120b 0 18px, #f3e6d0 18px 36px);
+      background-repeat: no-repeat;
+    }
+    .item {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 36px;
+      font-size: 36px;
+      border-top: 1px solid rgba(26, 18, 11, 0.16);
+      padding-top: 22px;
+    }
+    .price {
+      font-size: 92px;
+      font-weight: 500;
+      margin-top: 28px;
+    }
+    .proof {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 28px;
+      line-height: 1.45;
+      margin-top: 12px;
+    }
+    .pays {
+      display: flex;
+      gap: 16px;
+      margin-top: 28px;
+    }
+    .pays span {
+      border-radius: 999px;
+      padding: 16px 22px;
+      font-size: 28px;
+    }
+    .paypal { background: #1a120b; color: #f3e6d0; }
+    .bem { background: #e07a2f; color: #1a120b; }
+    .phone-in, .total-in, .pays-in, .caption span { opacity: 0; }
+    .caption {
+      position: absolute;
+      left: 160px;
+      right: 160px;
+      bottom: 36px;
+      text-align: center;
+      color: #f3e6d0;
+      font-size: 42px;
+    }
+  </style>
+  <div id="root" data-composition-id="table" data-width="1920" data-height="1080">
+    <div class="stage">
+      <div id="card" class="clip card" data-start="0" data-duration="36" data-track-index="0" data-hold="1">
+        <div class="card-in">
+          <p class="kicker">Desert cafe · Table 7</p>
+          <h1>Scan this card.</h1>
+          <div class="qr"></div>
+        </div>
+      </div>
+      <div id="phone" class="clip phone" data-start="8" data-duration="28" data-track-index="1">
+        <div class="phone-in">
+          <p class="kicker">Tonight’s bill</p>
+          <div class="item"><span>Mint tea</span><span>$3.50</span></div>
+          <div id="total" class="clip" data-start="16" data-duration="20" data-track-index="2">
+            <div class="total-in">
+              <p class="price">$3.50</p>
+              <p class="proof">350 cents<br>X Layer added it<br>circuit 13</p>
+            </div>
+          </div>
+          <div id="pays" class="clip pays" data-start="24" data-duration="12" data-track-index="3">
+            <div class="pays-in">
+              <span class="paypal">PayPal · prototype</span>
+              <span class="bem">BEM · prototype</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p id="cap1" class="clip caption" data-start="0" data-duration="8" data-track-index="4" data-hold="1"><span>You scan the card on the table.</span></p>
+    <p id="cap2" class="clip caption" data-start="8" data-duration="8" data-track-index="4" data-hold="1"><span>You order one mint tea.</span></p>
+    <p id="cap3" class="clip caption" data-start="16" data-duration="10" data-track-index="4" data-hold="1"><span>The circuit names the price.</span></p>
+    <p id="cap4" class="clip caption" data-start="26" data-duration="10" data-track-index="4" data-hold="1"><span>Nobody is paid yet.</span></p>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(".phone-in", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, 8.2);
+    tl.fromTo(".total-in", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, ease: "power2.out" }, 16.2);
+    tl.fromTo(".pays-in", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 24.2);
+    tl.fromTo("#cap1 span", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.4);
+    tl.fromTo("#cap2 span", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 8.3);
+    tl.fromTo("#cap3 span", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 16.3);
+    tl.fromTo("#cap4 span", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 26.3);
+    window.__timelines["table"] = tl;
+  </script>
+</template>

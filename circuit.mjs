@@ -1,0 +1,114 @@
+// Live read of the public 16-bit adder on X Layer.
+// Processor 39, circuit 13. TAP-02 eval. No wallet, no key.
+
+export const CHAIN_ID = 196;
+export const FACTORY = "0x1f09DAeFA827f02CBb40967cc91b259763760761";
+export const PROCESSOR_INDEX = 39;
+export const CIRCUIT_ID = 13;
+export const PROCESSOR = "0xca6fa40e0b548aba9132f3f5050ee4c4c5eb7340";
+export const RPCS = ["https://rpc.xlayer.tech", "https://xlayerrpc.okx.com"];
+
+const EVAL = "0x934d06ea";
+const KNOWN = { a: 1200, b: 345, sum: 1545 };
+
+function hexWord(n) {
+  return BigInt(n).toString(16).padStart(64, "0");
+}
+
+function encodeEval(id, input) {
+  const body = Buffer.from(input).toString("hex").padEnd(64, "0");
+  return EVAL + hexWord(id) + hexWord(64) + hexWord(input.length) + body;
+}
+
+function decodeBytes(result) {
+  if (!result || result === "0x") throw new Error("empty circuit answer");
+  const raw = result.slice(2);
+  const offset = Number(BigInt("0x" + raw.slice(0, 64)));
+  const length = Number(BigInt("0x" + raw.slice(offset * 2, offset * 2 + 64)));
+  const start = (offset + 32) * 2;
+  return Buffer.from(raw.slice(start, start + length * 2), "hex");
+}
+
+function pack16(a, b) {
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a > 65535 || b > 65535) {
+    throw new Error("each amount must be an integer from 0 to 65535");
+  }
+  return Buffer.from([a & 0xff, (a >> 8) & 0xff, b & 0xff, (b >> 8) & 0xff]);
+}
+
+function unpackSum(buf) {
+  if (buf.length < 3) throw new Error("adder returned fewer than 3 bytes");
+  return buf[0] | (buf[1] << 8) | (buf[2] << 16);
+}
+
+async function ethCall(rpc, data) {
+  const res = await fetch(rpc, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "eth_call",
+      params: [{ to: PROCESSOR, data }, "latest"],
+    }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(rpc + " HTTP " + res.status);
+  const body = await res.json();
+  if (body.error) throw new Error(rpc + " " + (body.error.message || "eth_call failed"));
+  return body.result;
+}
+
+export async function addOnChain(a, b) {
+  const input = pack16(a, b);
+  const data = encodeEval(CIRCUIT_ID, input);
+  const answers = await Promise.all(
+    RPCS.map(async (rpc) => {
+      const result = await ethCall(rpc, data);
+      const bytes = decodeBytes(result);
+      return { rpc, outputHex: "0x" + bytes.toString("hex"), sum: unpackSum(bytes) };
+    }),
+  );
+  const sum = answers[0].sum;
+  if (sum !== a + b) {
+    throw new Error("circuit sum did not match the two inputs");
+  }
+  if (answers.some((row) => row.sum !== sum || row.outputHex !== answers[0].outputHex)) {
+    throw new Error("X Layer nodes disagreed on the bill");
+  }
+  return {
+    a,
+    b,
+    sum,
+    inputHex: "0x" + input.toString("hex"),
+    outputHex: answers[0].outputHex,
+    rpcs: answers.map((row) => row.rpc),
+  };
+}
+
+export async function sumOnChain(amounts) {
+  if (!Array.isArray(amounts) || amounts.length === 0 || amounts.length > 12) {
+    throw new Error("send 1 to 12 amounts");
+  }
+  let total = 0;
+  const steps = [];
+  for (const amount of amounts) {
+    const step = await addOnChain(total, amount);
+    if (step.sum > 65535) throw new Error("bill is above what this 16-bit adder can hold");
+    steps.push(step);
+    total = step.sum;
+  }
+  return {
+    chainId: CHAIN_ID,
+    processor: PROCESSOR,
+    processorIndex: PROCESSOR_INDEX,
+    circuitId: CIRCUIT_ID,
+    total,
+    steps,
+  };
+}
+
+export async function knownVector() {
+  const step = await addOnChain(KNOWN.a, KNOWN.b);
+  return { ...step, expected: KNOWN.sum, ok: step.sum === KNOWN.sum };
+}

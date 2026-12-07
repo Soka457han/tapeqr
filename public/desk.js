@@ -19,13 +19,14 @@ function signedIn(who) {
   $("login").classList.toggle("hidden", !!who);
   $("till").classList.toggle("hidden", !who);
   $("owner").classList.toggle("hidden", who?.role !== "owner");
-  $("who").textContent = who ? "· " + who.name : "";
+  $("who").textContent = who ? who.name + (who.role === "owner" ? " · owner" : "") : "";
   if (who?.role === "owner") loadReport();
 }
 
 function showCard(view) {
   current = view.code;
   $("found").classList.remove("hidden");
+  $("found-empty").classList.add("hidden");
   $("found-code").textContent = view.code;
   $("found-count").textContent = view.unlocked ? `${view.count} of ${view.goal}: reward ready (${view.reward})` : `${view.count} of ${view.goal} stamps`;
   $("stamp").disabled = view.unlocked;

@@ -3,33 +3,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0a0b">
   <title>How the stamp rule is kept fair</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="dark">
+  <header class="top">
+    <a class="brand" href="/"><span class="logo" aria-hidden="true"></span>TapeQR</a>
+    <nav><a href="/">My card</a><a class="pill" href="#check">Check it</a></nav>
+  </header>
   <main class="wide">
-    <p class="mark"><a href="/">← back to my card</a></p>
+    <div class="hero">
+      <p class="eyebrow">Fair play · TapeOut chip on X Layer</p>
+      <h1>The rule is a chip,<br>not a promise.</h1>
+      <p class="lead" id="rule"></p>
+    </div>
+    <nav class="chips" aria-label="Sections">
+      <a class="chip on" href="#how">How it works</a>
+      <a class="chip" href="#check">Check it yourself</a>
+      <a class="chip" href="#builders">For builders</a>
+    </nav>
 
-    <section class="panel">
-      <h1>The rule is a chip, not a promise.</h1>
-      <p id="rule"></p>
-      <p>The rule is wired into a logic circuit: <b id="gates"></b> gates in TapeOut's TAP-02 format. Four memory cells (LATCH) hold your stamp count. Each staff action is one beat of the chip, and the chip decides whether the stamp counts and whether the reward is unlocked. Nobody can quietly change "<span id="goal"></span> stamps" without it showing up here.</p>
-      <p>Every stamp is written to a log. Each line links to the one before and the cafe signs it, and once a day the cafe's server writes the latest line's fingerprint to X Layer. After that, nobody, the cafe included, can remove or change a stamp without it showing.</p>
-    </section>
+    <div class="tiles" id="how">
+      <div class="tile"><div class="ico ink" aria-hidden="true">▦</div><h3>A real logic chip</h3><p class="muted">The rule is wired into <b id="gates"></b> gates in TapeOut's TAP-02 format. Four memory cells hold your count, and each staff action is one beat of the chip.</p></div>
+      <div class="tile"><div class="ico ink" aria-hidden="true">≡</div><h3>A log that can't be edited</h3><p class="muted">Every stamp is written to a log. Each line links to the one before and the cafe signs it.</p></div>
+      <div class="tile"><div class="ico lime" aria-hidden="true">◆</div><h3>Locked on X Layer daily</h3><p class="muted">The cafe's server writes the log's latest fingerprint to X Layer, so nobody can quietly change "<span id="goal"></span> stamps", the cafe included.</p></div>
+    </div>
 
-    <section class="panel">
-      <h2>Check it yourself</h2>
-      <button id="verify">Check the whole log in this browser</button>
-      <pre id="verify-out" role="status"></pre>
-      <input id="mycode" placeholder="Your card code: ABCD-2345" autocomplete="off" aria-label="Your card code">
-      <button class="alt" id="mine">Show my stamps in the log</button>
-      <pre id="mine-out" role="status"></pre>
-      <button class="alt" id="live">Ask X Layer right now (1,200 + 345)</button>
-      <pre id="live-out" role="status"></pre>
-    </section>
+    <h2 class="gap" id="check">Check it yourself</h2>
+    <div class="tiles">
+      <div class="tile">
+        <span class="step">01</span>
+        <h3>The whole log</h3>
+        <p class="muted">Replays every stamp in this browser and reads X Layer directly.</p>
+        <button class="go" id="verify">Check the whole log</button>
+        <pre id="verify-out" role="status"></pre>
+      </div>
+      <div class="tile">
+        <span class="step">02</span>
+        <h3>My stamps</h3>
+        <input id="mycode" placeholder="Your card code: ABCD-2345" autocomplete="off" aria-label="Your card code">
+        <button class="alt" id="mine">Show my stamps in the log</button>
+        <pre id="mine-out" role="status"></pre>
+      </div>
+      <div class="tile">
+        <span class="step">03</span>
+        <h3>X Layer, right now</h3>
+        <p class="muted">Asks the public adder circuit 1,200 + 345.</p>
+        <button class="alt" id="live">Ask X Layer</button>
+        <pre id="live-out" role="status"></pre>
+      </div>
+    </div>
 
-    <section class="panel">
-      <h2>For builders and judges</h2>
+    <section class="panel gap" id="builders">
+      <p class="eyebrow">For builders and judges</p>
       <pre id="facts"></pre>
       <p class="muted">The stamp chip is ready to tape out: the netlist below can be sent to <span class="mono">tapeout(netlist, 2, 6)</span> on an X Layer processor as is. Once taped out, every stamp is re-run on the real chip with <span class="mono">step()</span>, and this page reads the netlist from X Layer instead of from the cafe. Until then the server runs it with the TAP-02 reference rules (checked against TapeOut's official test vectors) and X Layer's public adder re-runs every result. Raw log: <a href="/api/log">/api/log</a>.</p>
       <pre id="netlist"></pre>

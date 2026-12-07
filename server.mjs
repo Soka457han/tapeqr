@@ -275,7 +275,7 @@ async function route(req, res) {
   }
   if (get && path === "/api/check") return json(res, await knownVector());
   if (get && path === "/table.svg") {
-    const svg = await QRCode.toString(baseUrl(req) + "/", { type: "svg", margin: 1, color: { dark: "#1a120b", light: "#f3e6d0" } });
+    const svg = await QRCode.toString(baseUrl(req) + "/", { type: "svg", margin: 1, color: { dark: "#0a0a0b", light: "#ffffff" } });
     return send(res, 200, svg, types[".svg"]);
   }
   const pages = { "/": "index.html", "/desk": "desk.html", "/proof": "proof.html", "/table": "table.html", "/tapeout": "tapeout.html" };

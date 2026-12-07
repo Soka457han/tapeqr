@@ -6,6 +6,7 @@ const proof = await (await fetch("/api/proof")).json();
 const chip = proof.chip;
 let account = null;
 let call = null; // { to, data, value }
+let missing = null; // { token, list: [{ id, n, value }] } gate tokens to mint before the tape-out
 
 const word = (n) => BigInt(n).toString(16).padStart(64, "0");
 const addrWord = (a) => a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
@@ -49,7 +50,7 @@ function explain(error) {
   }
   if (typeof data === "string" && data.startsWith("0xe237d922")) return "Your gate tokens need approval for this processor first."; // ERC1155MissingApprovalForAll
   if (error?.code === 4001) return "You cancelled it in your wallet.";
-  if (/OutOfFunds|insufficient funds/i.test(error?.message || "")) return "Not enough OKB in this wallet for the fee and gas.";
+  if (/OutOfFunds|insufficient funds|insufficient$/i.test(error?.message || "")) return "Not enough OKB in this wallet for this, plus gas.";
   return error?.message || String(error);
 }
 
@@ -86,6 +87,18 @@ $("check").onclick = async () => {
       `LATCH gate tokens (#1): need ${gates.latch}, you have ${latch}`,
       `Gate token contract: ${token}`,
     ];
+    // gate tokens are minted on the token contract: mint(id, amount) costs price x amount + a fee per mint
+    const price = BigInt(await read(token, "0x6817c76c")), mintFee = BigInt(await read(token, "0xb0e21e8a"));
+    const list = [[0, gates.nand - Number(nand)], [1, gates.latch - Number(latch)]].filter(([, n]) => n > 0)
+      .map(([id, n]) => ({ id, n, value: price * BigInt(n) + mintFee }));
+    missing = list.length ? { token, list } : null;
+    $("mint").classList.toggle("hidden", !missing);
+    $("mint-note").classList.toggle("hidden", !missing);
+    if (missing) {
+      const total = list.reduce((t, m) => t + m.value, 0n);
+      $("mint").textContent = `Get the missing gate tokens (${okb(total)})`;
+      lines.push(`Missing: ${list.map((m) => `${m.n} ${m.id ? "LATCH" : "NAND"}`).join(" and ")}, about ${okb(total)} to mint, plus gas.`);
+    }
     call = { from: account, to, data: DATA, value: "0x" + BigInt(fee).toString(16) };
     try {
       const id = BigInt(await read(to, DATA, { from: account, value: call.value }));
@@ -101,17 +114,44 @@ $("check").onclick = async () => {
   }
 };
 
+async function waitFor(hash) {
+  for (;;) {
+    await new Promise((ok) => setTimeout(ok, 2000));
+    const receipt = await chain("eth_getTransactionReceipt", [hash]).catch(() => null);
+    if (receipt) return receipt;
+  }
+}
+const NL = String.fromCharCode(10);
+$("mint").onclick = async () => {
+  $("mint").disabled = true;
+  const out = [];
+  try {
+    for (const m of missing.list) {
+      const tx = { from: account, to: missing.token, data: "0x1b2ef1ca" + word(m.id) + word(m.n), value: "0x" + m.value.toString(16) };
+      await read(tx.to, tx.data, { from: account, value: tx.value }); // dry run first: a mint that would fail is never sent
+      out.push(`Minting ${m.n} ${m.id ? "LATCH" : "NAND"}: confirm in your wallet…`);
+      $("needs").textContent = out.join(NL);
+      const hash = await rpc("eth_sendTransaction", [tx]);
+      const receipt = await waitFor(hash);
+      if (receipt.status !== "0x1") throw new Error("the mint failed on chain: " + hash);
+      out[out.length - 1] = `✓ Minted ${m.n} ${m.id ? "LATCH" : "NAND"} (${hash.slice(0, 10)}…)`;
+      $("needs").textContent = out.join(NL);
+    }
+    $("check").click(); // read the new balances and run the tape-out dry run again
+  } catch (error) {
+    out.push("✗ " + explain(error));
+    $("needs").textContent = out.join(NL);
+  }
+  $("mint").disabled = false;
+};
+
 $("send").onclick = async () => {
   $("send").disabled = true;
   try {
     const { expectedId, ...tx } = call;
     const hash = await rpc("eth_sendTransaction", [tx]);
     $("result").textContent = "Sent: " + hash + "\nWaiting for X Layer…";
-    let receipt = null;
-    while (!receipt) {
-      await new Promise((ok) => setTimeout(ok, 2000));
-      receipt = await chain("eth_getTransactionReceipt", [hash]).catch(() => null);
-    }
+    const receipt = await waitFor(hash);
     if (receipt.status !== "0x1") throw new Error("the transaction failed on chain: " + hash);
     $("result").textContent = `✓ Taped out as circuit #${expectedId} on ${tx.to}.\nTransaction ${hash}\n\nSet these on the server and restart it:\nCHIP_PROCESSOR=${tx.to}\nCHIP_ID=${expectedId}\nGOAL=${proof.goal}\n\nOn restart the server checks the chip on X Layer matches this netlist byte for byte.`;
   } catch (error) {

@@ -93,7 +93,7 @@ The server has its own small X Layer wallet. Once a day, or every 100 entries, i
 
 | | Status |
 |---|---|
-| Stamp chip, TAP-02 netlist | Real: 56 gates, passes the official vectors. **Not taped out yet.** Tape-out costs gate tokens and is done once from `/tapeout` in the builder's own wallet. |
+| Stamp chip, TAP-02 netlist | Real: 56 gates, passes the official vectors. **Not taped out yet.** Tape-out is done once from `/tapeout` in the builder's own wallet: 52 NAND and 4 LATCH gate tokens, minted on the processor's gate token contract at 0.00066 OKB each plus 0.00066 OKB per mint (0.03828 OKB), then the 0.0013 OKB TapeOut fee. The page mints only what's missing and dry-runs every step first. |
 | X Layer re-check of every stamp | Real and live on mainnet, through the public adder circuit until the chip is taped out. |
 | Signed, hash-linked log | Real. |
 | Daily anchor on X Layer | Code done and tested. **Waiting for gas:** the anchor wallet needs a little OKB before the first anchor goes out. |

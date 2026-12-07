@@ -1,4 +1,4 @@
-// Live read of the public 16-bit adder on X Layer.
+// Live read of the public 16-bit adder on X Layer, used to cross-check every chip decision.
 // Processor 39, circuit 13. TAP-02 eval. No wallet, no key.
 
 export const CHAIN_ID = 196;
@@ -41,18 +41,25 @@ function unpackSum(buf) {
   return buf[0] | (buf[1] << 8) | (buf[2] << 16);
 }
 
+async function post(rpc, data) {
+  // public RPCs reset connections under quick bursts; two short retries are enough
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetch(rpc, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: PROCESSOR, data }, "latest"] }),
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch (error) {
+      if (attempt === 2) throw error;
+      await new Promise((ok) => setTimeout(ok, 400 * (attempt + 1)));
+    }
+  }
+}
+
 async function ethCall(rpc, data) {
-  const res = await fetch(rpc, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "eth_call",
-      params: [{ to: PROCESSOR, data }, "latest"],
-    }),
-    signal: AbortSignal.timeout(8000),
-  });
+  const res = await post(rpc, data);
   if (!res.ok) throw new Error(rpc + " HTTP " + res.status);
   const body = await res.json();
   if (body.error) throw new Error(rpc + " " + (body.error.message || "eth_call failed"));
@@ -86,25 +93,28 @@ export async function addOnChain(a, b) {
   };
 }
 
-export async function sumOnChain(amounts) {
-  if (!Array.isArray(amounts) || amounts.length === 0 || amounts.length > 12) {
-    throw new Error("send 1 to 12 amounts");
-  }
-  let total = 0;
-  const steps = [];
-  for (const amount of amounts) {
-    const step = await addOnChain(total, amount);
-    if (step.sum > 65535) throw new Error("bill is above what this 16-bit adder can hold");
-    steps.push(step);
-    total = step.sum;
+// The chip's decision, re-derived by the public X Layer adder (circuit 13):
+// a stamp is before + 1; "reward unlocked" is the carry out of count + (65536 - goal).
+export async function crossCheck(before, action, after, unlocked, goal) {
+  const calls = [];
+  const carry = async (n) => {
+    const r = await addOnChain(n, 65536 - goal);
+    calls.push(r);
+    return r.sum >= 65536;
+  };
+  if (action === "stamp") {
+    const r = await addOnChain(before, 1);
+    calls.push(r);
+    if (r.sum !== after) throw new Error("adder disagrees with the chip on the stamp count");
+    if ((await carry(after)) !== unlocked) throw new Error("adder disagrees with the chip on the reward");
+  } else if (action === "redeem") {
+    if (!(await carry(before)) || after !== 0) throw new Error("adder says this card had not reached the reward");
   }
   return {
     chainId: CHAIN_ID,
     processor: PROCESSOR,
-    processorIndex: PROCESSOR_INDEX,
     circuitId: CIRCUIT_ID,
-    total,
-    steps,
+    calls: calls.map(({ a, b, sum, inputHex, outputHex }) => ({ a, b, sum, inputHex, outputHex })),
   };
 }
 

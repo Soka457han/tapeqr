@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Stamp desk</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wide">
+    <p class="mark">Stamp desk <span id="who"></span></p>
+
+    <section class="panel" id="login">
+      <h1>Staff sign-in</h1>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Your PIN" aria-label="PIN">
+      <button id="signin">Sign in</button>
+      <p class="msg bad" id="login-msg" role="status"></p>
+    </section>
+
+    <section class="panel hidden" id="till">
+      <h2>Scan the guest's card</h2>
+      <video id="cam" class="hidden" playsinline muted></video>
+      <button class="alt" id="scan">Scan with camera</button>
+      <input id="code" placeholder="or type the code: ABCD-2345" autocomplete="off" autocapitalize="characters" aria-label="Card code">
+      <button class="alt" id="look">Find card</button>
+      <div id="found" class="hidden">
+        <p class="code" id="found-code"></p>
+        <p id="found-count"></p>
+        <button class="go" id="stamp">Give stamp</button>
+        <button id="redeem">Give the reward</button>
+      </div>
+      <p class="msg" id="till-msg" role="status"></p>
+      <button class="alt" id="signout">Sign out</button>
+    </section>
+
+    <section class="panel hidden" id="owner">
+      <h2>How the card is doing</h2>
+      <div class="grid" id="stats"></div>
+      <h2 class="gap">Stamps by staff, last 7 days</h2>
+      <table><tbody id="by-staff"></tbody></table>
+      <h2 class="gap">Latest</h2>
+      <table><thead><tr><th>When</th><th>Staff</th><th>What</th><th>Card</th><th>Now</th></tr></thead><tbody id="recent"></tbody></table>
+      <button class="alt" id="recheck">Re-check stamps saved while the chain was down</button>
+      <a class="button" href="/table" target="_blank">Print the table card</a>
+      <p class="msg" id="owner-msg" role="status"></p>
+    </section>
+  </main>
+  <script src="desk.js"></script>
+</body>
+</html>

@@ -3,10 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "A table QR whose bill total is a live TapeOut circuit on X Layer.",
+  "description": "TapeQR Stamps: a cafe loyalty card whose rule is a TapeOut chip, cross-checked on X Layer.",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node test.mjs"
+    "test": "node test-chip.mjs && node test.mjs",
+    "test:chip": "node test-chip.mjs",
+    "verify": "node verify.mjs",
+    "staff": "node staff.mjs"
   },
   "license": "MIT",
   "dependencies": {

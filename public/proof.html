@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How the stamp rule is kept fair</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wide">
+    <p class="mark"><a href="/">← back to my card</a></p>
+
+    <section class="panel">
+      <h1>The rule is a chip, not a promise.</h1>
+      <p id="rule"></p>
+      <p>The rule is wired into a logic circuit: <b id="gates"></b> gates in TapeOut's TAP-02 format. Four memory cells (LATCH) hold your stamp count. Each staff action is one beat of the chip, and the chip decides whether the stamp counts and whether the reward is unlocked. Nobody can quietly change "<span id="goal"></span> stamps" without it showing up here.</p>
+      <p>Each decision is checked a second time by a public adder circuit on X Layer, and it is written to a log. Every line links to the one before, and the cafe signs each line. So no stamp can be removed or changed later without breaking the log.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Check it yourself</h2>
+      <button id="verify">Check the whole log in this browser</button>
+      <pre id="verify-out" role="status"></pre>
+      <input id="mycode" placeholder="Your card code: ABCD-2345" autocomplete="off" aria-label="Your card code">
+      <button class="alt" id="mine">Show my stamps in the log</button>
+      <pre id="mine-out" role="status"></pre>
+      <button class="alt" id="live">Ask X Layer right now (1,200 + 345)</button>
+      <pre id="live-out" role="status"></pre>
+    </section>
+
+    <section class="panel">
+      <h2>For builders and judges</h2>
+      <pre id="facts"></pre>
+      <p class="muted">The stamp chip is ready to tape out: the netlist below can be sent to <span class="mono">tapeout(netlist, 2, 6)</span> on the X Layer factory as is. Until it is taped out, the server runs it with the TAP-02 reference rules, checked against TapeOut's official test vectors, and X Layer's public adder cross-checks every result. Raw log: <a href="/api/log">/api/log</a>.</p>
+      <pre id="netlist"></pre>
+    </section>
+  </main>
+  <script type="module" src="proof.js"></script>
+</body>
+</html>

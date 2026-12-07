@@ -1,0 +1,123 @@
+const $ = (id) => document.getElementById(id);
+let current = null; // card code on the counter
+let me = null;
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "something went wrong");
+  return data;
+}
+const say = (id, text, kind = "") => { $(id).textContent = text; $(id).className = "msg " + kind; };
+const cell = (text) => { const td = document.createElement("td"); td.textContent = text; return td; };
+const row = (...cells) => { const tr = document.createElement("tr"); tr.append(...cells.map(cell)); return tr; };
+const time = (iso) => new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+function signedIn(who) {
+  me = who;
+  $("login").classList.toggle("hidden", !!who);
+  $("till").classList.toggle("hidden", !who);
+  $("owner").classList.toggle("hidden", who?.role !== "owner");
+  $("who").textContent = who ? "· " + who.name : "";
+  if (who?.role === "owner") loadReport();
+}
+
+function showCard(view) {
+  current = view.code;
+  $("found").classList.remove("hidden");
+  $("found-code").textContent = view.code;
+  $("found-count").textContent = view.unlocked ? `${view.count} of ${view.goal}: reward ready (${view.reward})` : `${view.count} of ${view.goal} stamps`;
+  $("stamp").disabled = view.unlocked;
+  $("redeem").disabled = !view.unlocked;
+}
+
+async function find(code) {
+  try {
+    showCard(await api("/api/cards/" + encodeURIComponent(code.replace(/^TQR:/, "").trim())));
+    say("till-msg", "");
+  } catch (error) {
+    $("found").classList.add("hidden");
+    say("till-msg", error.message, "bad");
+  }
+}
+
+async function act(action) {
+  $("stamp").disabled = $("redeem").disabled = true;
+  try {
+    const view = await api("/api/desk/" + action, { code: current });
+    showCard(view);
+    if (action === "stamp") $("stamp").disabled = true; // one stamp per visit; next guest re-enables it
+    const note = view.entry.chainChecked ? "" : " (saved; chain check later)";
+    say("till-msg", (action === "stamp" ? "Stamped. " : "Reward given. ") + view.count + " of " + view.goal + note, "good");
+    if (me.role === "owner") loadReport();
+  } catch (error) {
+    say("till-msg", error.message, "bad");
+    find(current);
+  }
+}
+
+async function loadReport() {
+  try {
+    const r = await api("/api/desk/report");
+    const stats = [["Cards", r.cards], ["Came back (2+ stamps)", r.returning], ["Active, last 30 days", r.activeLast30], ["Not back in 30 days", r.notBackIn30], ["Stamps today", r.stampsToday], ["Stamps, 7 days", r.stamps7d], ["Rewards, 7 days", r.rewards7d], ["Rewards, all time", r.rewardsAll]];
+    $("stats").replaceChildren(...stats.map(([label, n]) => {
+      const d = document.createElement("div");
+      d.className = "stat";
+      const b = document.createElement("b");
+      b.textContent = n;
+      d.append(b, label);
+      return d;
+    }));
+    $("by-staff").replaceChildren(...Object.entries(r.byStaff7d).map(([name, n]) => row(name, n)));
+    $("recent").replaceChildren(...r.recent.map((e) => row(time(e.at), e.staff, e.action === "stamp" ? "stamp" : "reward", e.card, e.after)));
+    $("recheck").classList.toggle("hidden", r.pendingChecks === 0);
+  } catch (error) {
+    say("owner-msg", error.message, "bad");
+  }
+}
+
+$("signin").onclick = async () => {
+  try {
+    signedIn(await api("/api/login", { pin: $("pin").value }));
+    $("pin").value = "";
+  } catch (error) {
+    say("login-msg", error.message, "bad");
+  }
+};
+$("pin").onkeydown = (e) => { if (e.key === "Enter") $("signin").click(); };
+$("signout").onclick = async () => { await api("/api/logout", {}); signedIn(null); };
+$("look").onclick = () => find($("code").value);
+$("code").onkeydown = (e) => { if (e.key === "Enter") find($("code").value); };
+$("stamp").onclick = () => act("stamp");
+$("redeem").onclick = () => act("redeem");
+$("recheck").onclick = async () => {
+  const r = await api("/api/desk/recheck", {});
+  say("owner-msg", `Checked ${r.rechecked} saved stamps on X Layer.`, "good");
+  loadReport();
+};
+
+// Camera scan where the browser has a QR reader (Android Chrome, recent Safari); typing works everywhere.
+$("scan").onclick = async () => {
+  if (!("BarcodeDetector" in window)) return say("till-msg", "This browser can't scan. Type the code under the guest's QR.", "bad");
+  const video = $("cam");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    video.srcObject = stream;
+    video.classList.remove("hidden");
+    await video.play();
+    const detector = new BarcodeDetector({ formats: ["qr_code"] });
+    const stop = () => { stream.getTracks().forEach((t) => t.stop()); video.classList.add("hidden"); };
+    const started = Date.now();
+    const tick = async () => {
+      const hit = (await detector.detect(video).catch(() => [])).find((c) => c.rawValue.startsWith("TQR:"));
+      if (hit) { stop(); return find(hit.rawValue); }
+      if (Date.now() - started > 20000) { stop(); return say("till-msg", "No card seen. Try again or type the code.", "bad"); }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  } catch {
+    say("till-msg", "Camera not available. Type the code instead.", "bad");
+  }
+};
+
+api("/api/me").then(signedIn).catch(() => signedIn(null));

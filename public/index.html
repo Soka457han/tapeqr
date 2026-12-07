@@ -1,50 +1,41 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TapeQR · Table 7</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stamp card</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <p class="mark">TapeQR</p>
-    <p id="live" class="live">Checking the adder on X Layer…</p>
-  </header>
-
   <main>
-    <section class="card" aria-label="Printed table card">
-      <p class="eyebrow">Desert cafe · Table 7</p>
-      <h1>Scan. The circuit names the price.</h1>
-      <img id="qr" alt="QR code for table 7" src="/qr.svg?table=7" />
-      <p class="fine">The card stays on the table. The number comes back from processor 39, circuit 13, a public 16-bit adder. The cafe pays 1% of settled bills for the seat.</p>
-      <a class="textlink" href="/?table=7">Open this table</a>
-      <a class="textlink" href="/admin">Operator desk</a>
+    <p class="mark" id="cafe">Stamp card</p>
+
+    <section class="panel hidden" id="start">
+      <h1>Collect stamps, get a treat.</h1>
+      <p id="pitch"></p>
+      <button id="new">Start my card</button>
+      <p class="muted">No app and no sign-up. Your card stays on this phone.</p>
+      <hr>
+      <p>Already have a card code?</p>
+      <input id="restore-code" placeholder="ABCD-2345" autocomplete="off" autocapitalize="characters" aria-label="Card code">
+      <button class="alt" id="restore">Bring my stamps back</button>
+      <p class="msg" id="start-msg" role="status"></p>
     </section>
 
-    <section class="phone" aria-label="Guest bill">
-      <div class="notch"></div>
-      <p class="table" id="table-label">Table 7</p>
-      <h2>Tonight’s bill</h2>
-      <ul id="menu"></ul>
-      <button id="ask" type="button" disabled>Ask the circuit</button>
-      <div id="result" class="result" hidden></div>
-      <div id="pay" class="pay" hidden>
-        <button type="button" id="paypal">PayPal · prototype</button>
-        <button type="button" id="bem">BEM · prototype</button>
-      </div>
-      <p id="status" class="status"></p>
+    <section class="panel hidden" id="card">
+      <div class="ready hidden" id="ready"></div>
+      <h1 id="left"></h1>
+      <div class="dots" id="dots" aria-label="stamps"></div>
+      <p>Show this at the till after you pay:</p>
+      <img class="qr" id="qr" alt="Your card QR code">
+      <p class="code" id="code"></p>
+      <p class="muted">Keep this code. It brings your stamps back on a new phone, and your family can use the same card.</p>
+      <p class="msg" id="card-msg" role="status"></p>
+      <button class="alt" id="forget">Use a different card on this phone</button>
     </section>
+
+    <p class="foot"><a href="/proof">How the stamp rule is kept fair</a></p>
   </main>
-
-  <dialog id="sheet">
-    <form method="dialog">
-      <h3 id="sheet-title"></h3>
-      <p id="sheet-body"></p>
-      <button value="close">Close</button>
-    </form>
-  </dialog>
-
-  <script src="/app.js" type="module"></script>
+  <script src="card.js"></script>
 </body>
 </html>

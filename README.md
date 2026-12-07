@@ -1,47 +1,64 @@
-# TapeQR
+# TapeQR Stamps
 
-A table QR for a cafe. The guest scans, picks the food, and the total comes back from a TapeOut circuit on X Layer. No wallet on the phone.
+A cafe stamp card whose reward rule is a TapeOut chip.
 
-Built for X Layer TapeOut Accelerate. Solo entry. New project for this event.
+A guest scans the card on the table and gets a stamp card on their phone, with no app, no account and no mention of blockchains. At the till, staff scan the guest's card and tap Give stamp. Five stamps get a free mint tea.
 
-## Run
+The "5 stamps = a free tea" rule is a logic circuit, and every stamp goes into a public log. The cafe can't quietly move the goal, and a guest who thinks they were short-changed can check.
+
+Built for X Layer TapeOut Accelerate by a solo builder. MIT licensed.
+
+## Run it
 
 ```bash
 npm install
-npm test
-npm start
+npm test        # chip tests offline, then an end-to-end run against live X Layer
+npm start       # prints the owner and staff PINs on first run
 ```
 
-Open http://127.0.0.1:4173
+| Page | For |
+| --- | --- |
+| `/` | the guest's stamp card |
+| `/desk` | staff (stamp, give reward) and the owner (report), behind a PIN |
+| `/table` | the printable table card with the QR |
+| `/proof` | anyone: replay the log, check signatures, find your own stamps |
 
-`npm test` asks X Layer for the public adder’s known vector, 1200 + 345 = 1545, then adds a three-item bill.
+Settings are environment variables: `CAFE_NAME`, `REWARD`, `GOAL` (2 to 15), `PUBLIC_URL`, `DATA_DIR`, `PORT`, `HOST`. Staff are managed with `node staff.mjs add "Ana" staff 482193`, `node staff.mjs list` and `node staff.mjs remove "Ana"`.
 
-## What the guest does
+## How it uses TapeOut
 
-1. The page checks the adder before the order button turns on.
-2. Add mint tea ($3.50), flatbread ($8.00), or the night grill ($24.00).
-3. Ask the circuit. The server calls `eval` on processor 39, circuit 13, through two X Layer RPCs. They must return the same bytes.
-4. PayPal and BEM open a prototype sheet. They do not charge a card and do not ask for a seed phrase.
+### The stamp chip
 
-Scan `/qr.svg?table=7` or open `/?table=7`.
+`stampcard.mjs` builds a TAP-02 netlist of NAND and LATCH gates for each cafe, with the goal wired into the gates. Four LATCH cells hold the count. The chip takes 2 inputs (stamp, redeem) and gives 6 outputs (next count, reward unlocked, accepted), and one staff action is one beat. A 5-stamp chip is 87 gates and 597 bytes, and it can go to `tapeout(netlist, 2, 6)` on the X Layer factory unchanged.
 
-## TapeOut
+### The evaluator
 
-| | |
-|---|---|
-| Chain | X Layer, chain id 196 |
-| Factory | `0x1f09DAeFA827f02CBb40967cc91b259763760761` |
-| Processor | 39, `0xca6fa40e0b548aba9132f3f5050ee4c4c5eb7340` |
-| Circuit | 13, the public 16-bit adder, 32 input bits, 17 output bits, 447 gates |
-| Call | `eval(uint256 id, bytes inputs)`, selector `0x934d06ea` |
-| RPCs | `https://rpc.xlayer.tech` and `https://xlayerrpc.okx.com` |
+`netlist.mjs` is a port of TapeOut's TAP-02 reference evaluator. `test-chip.mjs` runs it against the official TAP-02 vectors (NAND, constants, popcount #3151, the toggle latch and the ill-formed cases), then checks every chip from goal 2 to 15 at every count with every action.
 
-This demo uses that existing adder. It does not tape out a new circuit and it does not move money. A merchant’s own price circuit is the next tape-out. The interface may stay off-chain; the rules require the total itself to come from X Layer, and it does.
+### The live cross-check
 
-## Who pays
+`circuit.mjs` repeats each decision on X Layer with the public 16-bit adder: processor `0xca6fa40e0b548aba9132f3f5050ee4c4c5eb7340`, circuit 13, chain 196. A stamp is checked as `count + 1`, and "reward unlocked" is the carry out of `count + (65536 − goal)`. Two RPC nodes must return the same bytes. When X Layer can't be reached, the stamp still counts and is marked for a later check, which the owner runs from the desk.
 
-The guest pays the cafe for the meal. The cafe pays TapeQR one percent of settled bills for the printed QR. They keep using it because the card on the table never changes, and anyone can re-run the same bytes.
+### The log
 
-## Event
+`store.mjs` writes one line per action. Each line holds the chip's state in and out, the adder calls, the hash of the line before, and the cafe's Ed25519 signature. The public log shows a hashed card reference, never the card code. Anyone can check it at `/proof` in a browser, or from any machine:
 
-Submit the access link, this repository, and a demo video under three minutes. Deadline on the event page: 7 Dec 2026, 23:59 UTC, marked provisional. Form and rules: https://web3.okx.com/xlayer/build-x-series
+```bash
+node verify.mjs https://the-cafe-url
+```
+
+## What's on chain and what isn't
+
+The chip is not taped out yet. Taping out needs an X Layer wallet to pay the fee and burn the gate tokens, and the builder doesn't have one yet. After tape-out the server can call `step()` on the real chip in place of the local evaluator, with the same netlist and the same answers.
+
+Stamp counts live on the cafe's server. The log means no stamp can be edited or removed later without it showing.
+
+It doesn't take payments. The cafe keeps its own till.
+
+## Business
+
+The customers are small cafes that use paper stamp cards today. They pay a flat $9 a month after a free first month, with no per-stamp fees. In return they get stamps guests can't lose (the code brings a card back on any phone, and a household can share one), a record of which staff member gave each stamp, and a report of who keeps coming back and who hasn't been in for 30 days.
+
+## Security
+
+Each staff member has their own PIN, hashed with scrypt. Sessions use HttpOnly, SameSite=Strict cookies, and five wrong PINs lock sign-in for 10 minutes. A card can get one stamp every 2 minutes. Pages run under a strict CSP with no inline scripts, and data is never inserted as HTML. Card codes are 8 characters from an alphabet without look-alike characters, about 40 bits.

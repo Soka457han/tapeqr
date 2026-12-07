@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/readme/logo.png" alt="TapeQR logo" width="160"></p>
+
 # TapeQR Stamps
 
 A cafe stamp card where the reward rule is a TapeOut logic chip on X Layer. Guests scan a QR code on the table and get a card on their phone, and staff give stamps from a desk page. Every stamp is replayed through a 56-gate TAP-02 circuit, checked again on X Layer and written to a signed log that anyone can audit.
@@ -28,7 +30,7 @@ You don't need a wallet, an app or an account.
 
 | Guest's phone | Staff desk and owner report | Public proof page |
 |---|---|---|
-| ![The guest's stamp card: three of five stamps, a QR code and the card code](docs/readme/card.png) | ![The desk: a card on the counter with Give stamp, and the owner's report below](docs/readme/desk.png) | ![The proof page after checking the log: entries linked, signatures valid, stamps replayed and re-run on X Layer](docs/readme/proof.png) |
+| ![The guest's stamp card: three of five stamps, a QR code and the card code](docs/readme/card.png) | ![The desk signed in as owner: scan or type a card code, and the owner report below](docs/readme/desk.png) | ![The fair play page: the rule is a 56-gate chip, a signed log, and a daily lock on X Layer](docs/readme/proof.png) |
 
 ## The problem
 
@@ -163,14 +165,14 @@ Settings are environment variables:
 | `ANCHOR`, `ANCHOR_HOURS`, `ANCHOR_EVERY` | on, 24, 100 | anchoring |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | unset | Upstash Redis; used instead of the local file when set |
 | `CRON_SECRET` | unset | protects `/api/cron` on Vercel |
-| `SETUP_CODE` | unset | lets the owner set up, or reset, their PIN in the browser; without it that's switched off |
+| `SETUP_CODE` | unset | the code in the owner's setup link; lets them set up, or reset, their PIN in the browser. Without it that's switched off |
 
 ## Deploy your own (free)
 
 1. Fork this repo and import it on [Vercel](https://vercel.com/new). No build settings are needed.
 2. In the project, open **Storage** and add **Upstash Redis** on the free plan. It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
 3. Add `CRON_SECRET` and `SETUP_CODE` (long random strings) and your `CAFE_NAME`, `REWARD` and `GOAL`, then redeploy.
-4. Give the cafe owner the setup code. The first time they open `/desk` it shows **Set up your cafe**: they type the code, their name and a PIN they choose, and they're signed in as owner. They add staff from the owner report. If they ever forget their PIN, **Forgot the owner PIN?** on the same page takes the setup code and sets a new one.
+4. Send the cafe owner their setup link, `https://<your-app>/desk#setup=<SETUP_CODE>`. It opens **Set up your cafe** with the code already filled in (the part after `#` never reaches a server). They type their name and a PIN they choose and they're signed in as owner, then add staff from the owner report. If they forget their PIN, the same link, or **Forgot the owner PIN?** with the code, sets a new one. You keep the link; the owner keeps only their PIN.
 5. Print `/table` and put one on each table.
 
 The server creates its keys on first use and keeps them in Redis. The owner report shows the anchor wallet's address; send it a little OKB on X Layer to turn on daily anchoring. To move from a local install, `node --env-file=.env.production.local migrate.mjs` copies your keys and staff across, and `--with-log` copies cards and the log too.

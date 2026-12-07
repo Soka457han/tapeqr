@@ -36,8 +36,7 @@ body.dark {
 /* top bar */
 .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: var(--black); color: var(--white); border-bottom: 1px solid var(--edge); }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -0.02em; font-size: 1.1rem; text-decoration: none; color: inherit; }
-.logo { width: 26px; height: 26px; border-radius: 7px; background: var(--lime); position: relative; flex: none; }
-.logo::before { content: ""; position: absolute; left: 6px; top: 6px; width: 6px; height: 6px; border-radius: 2px; background: var(--black); box-shadow: 8px 8px 0 var(--black), 8px 0 0 transparent, 0 8px 0 var(--black); }
+.logo { width: 40px; height: 40px; border-radius: 10px; flex: none; display: block; background: #f6f4f1; }
 .top nav { margin-left: auto; margin-right: 6px; display: flex; align-items: center; gap: 18px; font-size: 0.9rem; }
 .top nav a { color: #c9c9cf; text-decoration: none; padding: 12px 4px; }
 .brand { padding: 8px 0; }
@@ -316,3 +315,8 @@ select:focus { border-color: var(--black); outline: 3px solid rgba(200, 245, 58,
 
 #forgot { display: block; margin: 6px auto 0; font-size: 0.9rem; }
 #setup label { font-size: 0.9rem; font-weight: 600; margin-top: 12px; }
+
+/* brand logo: big on the home hero and the printed table card */
+.hero-logo { display: block; width: 132px; height: 132px; margin: 0 auto 10px; border-radius: 28px; box-shadow: 0 14px 36px rgba(10, 10, 11, 0.12); }
+.print-logo { display: block; width: 72px; height: 72px; margin: 0 auto 8px; border-radius: 16px; }
+@media (max-width: 560px) { .logo { width: 34px; height: 34px; } .hero-logo { width: 104px; height: 104px; border-radius: 22px; } }

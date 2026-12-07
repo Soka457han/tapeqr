@@ -33,7 +33,7 @@ async function chainCheck(e) {
   return { chainId: CHAIN_ID, processor: LIVE.processor, circuitId: LIVE.id, step: r };
 }
 const root = join(import.meta.dirname, "public");
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 
 // Staff: one PIN per person, so every stamp names who gave it.
 const hashPin = (pin, salt) => scryptSync(String(pin), salt, 32).toString("hex");
@@ -383,7 +383,7 @@ export async function route(req, res) {
   }
   const pages = { "/": "index.html", "/desk": "desk.html", "/proof": "proof.html", "/table": "table.html", "/tapeout": "tapeout.html" };
   const rel = pages[path] || path.replace(/^\/+/, "");
-  if (!get || !/^[a-z0-9-]+\.(html|js|mjs|css|svg|webmanifest)$/.test(rel)) return send(res, 404, "not found", "text/plain");
+  if (!get || !/^[a-z0-9-]+\.(html|js|mjs|css|svg|png|webmanifest)$/.test(rel)) return send(res, 404, "not found", "text/plain");
   const file = ["netlist.mjs", "verifier.mjs"].includes(rel) ? join(import.meta.dirname, rel) : join(root, rel); // proof page runs the verifier in the browser
   send(res, 200, await readFile(file), types[extname(file)]);
 }

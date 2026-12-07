@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { extname, join } from "node:path";
 import QRCode from "qrcode";
-import { crossCheck, knownVector, CHAIN_ID, PROCESSOR, CIRCUIT_ID, FACTORY } from "./circuit.mjs";
+import { crossCheck, knownVector, readChip, stepOnChain, CHAIN_ID, PROCESSOR, CIRCUIT_ID, FACTORY } from "./circuit.mjs";
 import { buildStampCard, stepCard } from "./stampcard.mjs";
 import * as store from "./store.mjs";
 
@@ -15,6 +15,22 @@ const REWARD = process.env.REWARD || "a free mint tea";
 const GOAL = Number(process.env.GOAL || 5);
 const COOLDOWN_MS = Number(process.env.COOLDOWN_SEC ?? 120) * 1000; // one stamp per card per 2 minutes: stops double taps at the till
 const chip = buildStampCard(GOAL);
+// After tape-out: CHIP_PROCESSOR + CHIP_ID point at the real chip, and every stamp is asked of it.
+const LIVE = process.env.CHIP_PROCESSOR && process.env.CHIP_ID ? { processor: process.env.CHIP_PROCESSOR, id: Number(process.env.CHIP_ID) } : null;
+if (LIVE) {
+  const onChain = await readChip(LIVE.processor, LIVE.id);
+  if (onChain.netlist !== chip.netlistHex || onChain.nIn !== chip.nIn || onChain.nOut !== chip.nOut) {
+    throw new Error(`circuit ${LIVE.id} on ${LIVE.processor} is not this cafe's goal-${GOAL} chip; check GOAL, CHIP_PROCESSOR and CHIP_ID`);
+  }
+}
+
+// The second opinion for one logged action: the taped-out chip when there is one, else the public adder.
+async function chainCheck(e) {
+  if (!LIVE) return crossCheck(e.before, e.action, e.after, e.unlocked, GOAL);
+  const r = await stepOnChain(LIVE.processor, LIVE.id, e.chip.stateIn, e.chip.inputs);
+  if (r.stateOut !== e.chip.stateOut || r.outputs !== e.chip.outputs) throw new Error("the chip on X Layer disagrees");
+  return { chainId: CHAIN_ID, processor: LIVE.processor, circuitId: LIVE.id, step: r };
+}
 const root = join(import.meta.dirname, "public");
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
 
@@ -92,9 +108,10 @@ async function act(req, action) {
   const r = stepCard(chip, card.count, action);
   if (!r.accepted) throw fail(409, action === "redeem" ? "not enough stamps yet" : "card is full: give the reward first");
   // Second opinion from X Layer. If the chain is unreachable the stamp still counts and is checked later.
+  const chipIO = { stateIn: r.stateIn, inputs: r.inputs, stateOut: r.stateOut, outputs: r.outputs };
   let chain;
   try {
-    chain = await crossCheck(card.count, action, r.count, r.unlocked, GOAL);
+    chain = await chainCheck({ before: card.count, action, after: r.count, unlocked: r.unlocked, chip: chipIO });
   } catch (error) {
     if (/disagree|had not reached/.test(error.message)) throw error;
     chain = { pending: true, reason: error.message.slice(0, 120) };
@@ -102,7 +119,7 @@ async function act(req, action) {
   const entry = store.appendLog({
     kind: "action", card: store.cardRef(code), staff: s.name, action,
     before: card.count, after: r.count, unlocked: r.unlocked,
-    chip: { stateIn: r.stateIn, inputs: r.inputs, stateOut: r.stateOut, outputs: r.outputs }, chain,
+    chip: chipIO, chain,
   });
   const patch = { count: r.count };
   if (action === "stamp") Object.assign(patch, { lastStamp: entry.at, stamps: card.stamps + 1 });
@@ -142,7 +159,7 @@ async function recheck() {
   for (const e of store.readLog().filter((x) => x.kind === "action" && x.chain?.pending && !done.has(x.seq))) {
     let chain;
     try {
-      chain = await crossCheck(e.before, e.action, e.after, e.unlocked, GOAL);
+      chain = await chainCheck(e);
     } catch (error) {
       if (!/disagree|had not reached/.test(error.message)) break; // chain still down: try again later
       chain = { failed: error.message };
@@ -200,7 +217,7 @@ async function route(req, res) {
   if (get && path === "/api/proof") {
     return json(res, {
       cafe: CAFE, goal: GOAL, reward: REWARD,
-      chip: { netlist: chip.netlistHex, nIn: chip.nIn, nOut: chip.nOut, nState: chip.nState, gates: chip.gates, format: "TAP-02", tapedOut: false },
+      chip: { netlist: chip.netlistHex, nIn: chip.nIn, nOut: chip.nOut, nState: chip.nState, gates: chip.gates, format: "TAP-02", tapedOut: !!LIVE, processor: LIVE?.processor, circuitId: LIVE?.id },
       adder: { chainId: CHAIN_ID, factory: FACTORY, processor: PROCESSOR, circuitId: CIRCUIT_ID },
       signingKey: store.publicKeyHex,
       entries: store.readLog().length,
@@ -212,7 +229,7 @@ async function route(req, res) {
     const svg = await QRCode.toString(baseUrl(req) + "/", { type: "svg", margin: 1, color: { dark: "#1a120b", light: "#f3e6d0" } });
     return send(res, 200, svg, types[".svg"]);
   }
-  const pages = { "/": "index.html", "/desk": "desk.html", "/proof": "proof.html", "/table": "table.html" };
+  const pages = { "/": "index.html", "/desk": "desk.html", "/proof": "proof.html", "/table": "table.html", "/tapeout": "tapeout.html" };
   const rel = pages[path] || path.replace(/^\/+/, "");
   if (!get || !/^[a-z0-9-]+\.(html|js|mjs|css|svg|webmanifest)$/.test(rel)) return send(res, 404, "not found", "text/plain");
   const file = rel === "netlist.mjs" ? join(import.meta.dirname, rel) : join(root, rel); // proof page replays the chip in the browser

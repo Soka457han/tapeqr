@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Tape out the stamp chip</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wide">
+    <p class="mark">For the builder · one time</p>
+    <section class="panel">
+      <h1>Tape out this cafe's stamp chip</h1>
+      <p>This puts the chip on X Layer for good. Your wallet pays the TapeOut fee and burns one NAND or LATCH token per gate, and you get the circuit NFT. Guests and staff never need a wallet. This page signs nothing itself: your wallet shows the transaction and you decide.</p>
+      <pre id="chip"></pre>
+      <button id="connect">1. Connect wallet (X Layer)</button>
+      <label class="muted" for="processor">Processor to tape out on (you need its NAND and LATCH tokens)</label>
+      <input id="processor" value="0xca6fa40e0b548aba9132f3f5050ee4c4c5eb7340" autocomplete="off">
+      <button class="alt" id="check" disabled>2. Check what's needed</button>
+      <pre id="needs" role="status"></pre>
+      <button class="go" id="send" disabled>3. Tape out (your wallet will ask)</button>
+      <pre id="result" role="status"></pre>
+    </section>
+  </main>
+  <script type="module" src="tapeout.js"></script>
+</body>
+</html>

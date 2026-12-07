@@ -49,7 +49,9 @@ node verify.mjs https://the-cafe-url
 
 ## What's on chain and what isn't
 
-The chip is not taped out yet. Taping out needs an X Layer wallet to pay the fee and burn the gate tokens, and the builder doesn't have one yet. After tape-out the server can call `step()` on the real chip in place of the local evaluator, with the same netlist and the same answers.
+The chip is not taped out yet. Taping out is done once, by the builder, from `/tapeout`: connect an X Layer wallet, and the page reads the fee (`TAPEOUT_FEE()`, 0.0013 OKB on processor 39 today) and your gate token balances (83 of token #0 and 4 of token #1 for a goal-5 chip), runs a dry run, and only then lets your wallet ask you to confirm. The page never signs anything itself.
+
+After tape-out, set `CHIP_PROCESSOR` and `CHIP_ID` and restart. The server first checks that the circuit on X Layer is this netlist byte for byte and refuses to start if it isn't. From then on every stamp is a read-only `step()` call on the real chip, and `/proof` shows the circuit's address. Guests and staff still never need a wallet.
 
 Stamp counts live on the cafe's server. The log means no stamp can be edited or removed later without it showing.
 

@@ -9,7 +9,7 @@ $("rule").textContent = `At ${proof.cafe}, every ${proof.goal} stamps = ${proof.
 $("gates").textContent = proof.chip.gates;
 $("goal").textContent = proof.goal;
 $("facts").textContent = [
-  `Stamp chip       TAP-02, ${proof.chip.gates} gates, nIn ${proof.chip.nIn}, nOut ${proof.chip.nOut}, nState ${proof.chip.nState}, taped out: ${proof.chip.tapedOut ? "yes" : "not yet"}`,
+  `Stamp chip       TAP-02, ${proof.chip.gates} gates, nIn ${proof.chip.nIn}, nOut ${proof.chip.nOut}, nState ${proof.chip.nState}, taped out: ${proof.chip.tapedOut ? `yes, circuit ${proof.chip.circuitId} on ${proof.chip.processor}` : "not yet"}`,
   `Cross-check      X Layer (chain ${proof.adder.chainId}) processor ${proof.adder.processor}, circuit ${proof.adder.circuitId} (16-bit adder)`,
   `Factory          ${proof.adder.factory}`,
   `Log signing key  ed25519 ${proof.signingKey}`,

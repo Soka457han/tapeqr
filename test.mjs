@@ -111,6 +111,30 @@ try {
   assert.equal(await logLines(), realLog, "real log untouched");
   assert.equal((await call("/api/desk/report", undefined, owner + "; demo=1")).status, 401, "a real session doesn't open the practice cafe");
 
+  // no SETUP_CODE: nobody can claim or reset the cafe from the browser
+  assert.equal((await call("/api/setup", { code: "x", name: "Eve", pin: "111222" })).status, 403);
+
+  // a fresh cafe with a SETUP_CODE: the owner picks their own PIN in the browser; the code also resets a forgotten PIN
+  const freshDir = mkdtempSync(join(tmpdir(), "tapeqr-setup-"));
+  const fresh = spawn(process.execPath, [join(import.meta.dirname, "server.mjs")], { env: { ...process.env, PORT: "4198", DATA_DIR: freshDir, SETUP_CODE: "test-setup-code-123", ANCHOR: "off" } });
+  try {
+    await new Promise((ok, no) => { let o = ""; fresh.stdout.on("data", (d) => { o += d; if (o.includes("Stamps for")) ok(); }); fresh.on("exit", () => no(new Error(o))); });
+    const f = (path, body, cookie = "") => fetch("http://127.0.0.1:4198" + path, body === undefined ? { headers: { cookie } } : { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) });
+    assert.deepEqual(await (await f("/api/setup")).json(), { needed: true, available: true }, "fresh cafe asks for setup");
+    assert.equal((await f("/api/setup", { code: "wrong", name: "Mina", pin: "246810" })).status, 401, "wrong setup code refused");
+    const made = await f("/api/setup", { code: "test-setup-code-123", name: "Mina", pin: "246810" });
+    assert.equal(made.status, 200);
+    const mina = made.headers.get("set-cookie").split(";")[0];
+    assert.equal((await (await f("/api/me", undefined, mina)).json()).role, "owner", "signed in as owner straight away");
+    assert.equal((await (await f("/api/setup")).json()).needed, false);
+    assert.equal((await f("/api/setup", { code: "test-setup-code-123", name: "Mina", pin: "135790" })).status, 200, "forgotten PIN reset with the code");
+    assert.equal((await f("/api/login", { pin: "246810" })).status, 401, "old PIN stops working");
+    assert.equal((await f("/api/login", { pin: "135790" })).status, 200, "new PIN works");
+  } finally {
+    fresh.kill();
+    rmSync(freshDir, { recursive: true, force: true });
+  }
+
   // removing a staff member ends their session at once
   execFileSync(process.execPath, [join(import.meta.dirname, "staff.mjs"), "remove", "Staff 1"], { env: { ...process.env, DATA_DIR: dataDir } });
   assert.equal((await call("/api/desk/stamp", { code: card.code }, staff)).status, 401, "removed staff are signed out");
@@ -119,7 +143,7 @@ try {
   for (let i = 0; i < 20; i++) if ((await call("/api/cards", {})).status === 429) limited++;
   assert.ok(limited > 0, "card creation is rate limited");
   assert.equal((await fetch(base + "/..%2fserver.mjs")).status, 404);
-  console.log("ok: instant stamps, one reward for two tills, find by name, owner staff editor, practice cafe kept apart, background X Layer checks, anchor wallet, verifier catches edits and forged counts, staff removal, rate limit");
+  console.log("ok: instant stamps, one reward for two tills, find by name, owner setup and PIN reset, owner staff editor, practice cafe kept apart, background X Layer checks, anchor wallet, verifier catches edits and forged counts, staff removal, rate limit");
 } finally {
   server.kill();
   rmSync(dataDir, { recursive: true, force: true });

@@ -1,7 +1,7 @@
 // Every route of TapeQR Stamps. Stateless: cards, log, sessions, staff and rate limits live in kv.mjs,
 // so the same code runs as one local process (server.mjs) or as Vercel functions (api/index.mjs).
 import { readFile } from "node:fs/promises";
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { extname, join } from "node:path";
 import QRCode from "qrcode";
 import { waitUntil } from "@vercel/functions";
@@ -42,7 +42,7 @@ const staff = async () => JSON.parse((await kv.get("staff")) || "[]");
 // node staff.mjs seed), so no plain PIN is ever stored on the host. Used once, only while storage has no staff.
 if (process.env.STAFF_SEED && !(await kv.get("staff"))) await kv.set("staff", JSON.stringify(JSON.parse(process.env.STAFF_SEED)), { nx: true });
 // Local first run writes random PINs once and prints them. On Vercel nothing is printed to the logs.
-if (!REMOTE && !process.env.VERCEL && !(await kv.get("staff"))) {
+if (!REMOTE && !process.env.VERCEL && !process.env.SETUP_CODE && !(await kv.get("staff"))) {
   const people = [["Owner", "owner"], ["Staff 1", "staff"]].map(([name, role]) => {
     const pin = String(100000 + (randomBytes(4).readUInt32BE() % 900000));
     const salt = randomBytes(16).toString("hex");
@@ -232,6 +232,29 @@ async function removeStaff(name, by) {
 }
 const staffView = async () => (await staff()).map((p) => ({ name: p.name, role: p.role }));
 
+// Owner setup in the browser. SETUP_CODE is a secret the person who deploys the cafe hands to its owner once.
+// With no staff yet it creates the first owner; afterwards it lets an owner who forgot their PIN set a new one.
+// Without SETUP_CODE the feature is off, and nobody can claim a fresh cafe.
+const sameSecret = (a, b) => timingSafeEqual(createHash("sha256").update(String(a)).digest(), createHash("sha256").update(String(b)).digest());
+async function setup(req, res, ip) {
+  if (!process.env.SETUP_CODE) throw fail(403, "setup isn't turned on for this cafe; ask whoever runs it");
+  // same guessing limits as PIN sign-in
+  if (Number(await kv.get("fail:setup:" + ip)) >= 5) throw fail(429, "too many wrong setup codes, wait 10 minutes");
+  if (Number(await kv.get("fail:setup")) >= 20) throw fail(429, "too many wrong setup codes, wait 10 minutes");
+  const body = await readBody(req);
+  if (!sameSecret(body.code || "", process.env.SETUP_CODE)) {
+    await kv.incr("fail:setup:" + ip, 6e5);
+    await kv.incr("fail:setup", 6e5);
+    throw fail(401, "that setup code isn't right");
+  }
+  const name = String(body.name || "").trim().slice(0, 30);
+  await addStaff({ name, role: "owner", pin: body.pin });
+  const token = randomBytes(32).toString("hex");
+  await kv.set("sess:" + token, JSON.stringify({ name, role: "owner", exp: Date.now() + 12 * 3600e3 }), { px: IDLE_MS });
+  const secure = baseUrl(req).startsWith("https") ? "; Secure" : "";
+  return json(res, { name, role: "owner" }, 200, { "set-cookie": `desk=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${secure}` });
+}
+
 // Practice cafe for judges and new owners: same code, its own namespace, signed in as its owner without a PIN.
 const DEMO = "demo:";
 const inDemo = (req) => /(?:^|;\s*)demo=1(?:;|$)/.test(req.headers.cookie || "");
@@ -308,6 +331,8 @@ export async function route(req, res) {
     const secure = baseUrl(req).startsWith("https") ? "; Secure" : "";
     return json(res, { name: person.name, role: person.role }, 200, { "set-cookie": `desk=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${secure}` });
   }
+  if (get && path === "/api/setup") return json(res, { needed: !(await staff()).length, available: !!process.env.SETUP_CODE });
+  if (post && path === "/api/setup") return setup(req, res, ip);
   if (post && path === "/api/logout") {
     const s = await who(req);
     if (s) await kv.del("sess:" + s.token);

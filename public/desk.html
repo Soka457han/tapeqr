@@ -25,9 +25,31 @@
         <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Your PIN" aria-label="PIN">
         <button class="go" id="signin">Sign in</button>
         <p class="msg bad" id="login-msg" role="status"></p>
+        <button class="link" id="forgot">Forgot the owner PIN?</button>
         <div class="or"><span>or</span></div>
         <button class="alt" id="demo">Try the desk in a practice cafe</button>
         <p class="muted small">No PIN needed. You get your own practice cafe with a sample guest card, and nothing touches this cafe's real stamps.</p>
+      </div>
+    </section>
+
+    <section class="hidden" id="setup">
+      <div class="hero">
+        <p class="eyebrow" id="setup-eyebrow">First time here</p>
+        <h1 id="setup-title">Set up your <span class="hl">cafe</span></h1>
+        <p class="lead" id="setup-lead">Choose the owner's PIN. You'll use it to sign in, see the report and add your staff.</p>
+      </div>
+      <div class="panel narrow">
+        <label for="su-code">Setup code</label>
+        <input id="su-code" autocomplete="off" placeholder="From the person who set up TapeQR for you">
+        <label for="su-name">Your name</label>
+        <input id="su-name" maxlength="30" autocomplete="name">
+        <label for="su-pin">Choose a 6-digit PIN</label>
+        <input id="su-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+        <label for="su-pin2">Type the PIN again</label>
+        <input id="su-pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+        <button class="go" id="su-go">Save and sign in</button>
+        <p class="msg bad" id="setup-msg" role="status"></p>
+        <button class="link hidden" id="su-back">Back to sign in</button>
       </div>
     </section>
 

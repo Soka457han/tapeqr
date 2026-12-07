@@ -150,7 +150,40 @@ $("f-look").onclick = async () => {
   }
 };
 
-api("/api/me").then(signedIn).catch(() => signedIn(null));
+// First run (no staff yet) shows owner setup instead of the PIN box; "Forgot the owner PIN?" shows it as recovery.
+function showSetup(recovery) {
+  $("login").classList.add("hidden");
+  $("setup").classList.remove("hidden");
+  $("su-back").classList.toggle("hidden", !recovery);
+  if (recovery) {
+    $("setup-eyebrow").textContent = "Owner PIN reset";
+    fill($("setup-title"), "Set a new owner ", Object.assign(document.createElement("span"), { className: "hl", textContent: "PIN" }));
+    $("setup-lead").textContent = "Use the setup code to set a new owner PIN. Type your name as it is on the staff list to replace your old PIN.";
+  }
+}
+$("forgot").onclick = () => showSetup(true);
+$("su-back").onclick = () => { $("setup").classList.add("hidden"); $("login").classList.remove("hidden"); };
+$("su-go").onclick = async () => {
+  if ($("su-pin").value !== $("su-pin2").value) return say("setup-msg", "The two PINs don't match.", "bad");
+  try {
+    const who = await api("/api/setup", { code: $("su-code").value.trim(), name: $("su-name").value, pin: $("su-pin").value });
+    for (const id of ["su-code", "su-pin", "su-pin2"]) $(id).value = "";
+    $("setup").classList.add("hidden");
+    signedIn(who);
+    say("staff-msg", "You're the owner. Add your staff below, each with their own PIN.", "good");
+  } catch (error) {
+    say("setup-msg", error.message, "bad");
+  }
+};
+
+api("/api/me").then(async (who) => {
+  signedIn(who);
+  if (!who) {
+    const s = await api("/api/setup").catch(() => null);
+    if (s?.needed && s.available) showSetup(false);
+    if (!s?.available) $("forgot").classList.add("hidden");
+  }
+}).catch(() => signedIn(null));
 
 // Practice cafe: signs in as its owner without a PIN and puts a sample guest card on the counter.
 $("demo").onclick = async () => {

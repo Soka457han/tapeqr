@@ -313,3 +313,6 @@ select:focus { border-color: var(--black); outline: 3px solid rgba(200, 245, 58,
 #staff-list button.link { min-height: 40px; }
 @media (max-width: 720px) { .addstaff { grid-template-columns: 1fr 1fr; } .addstaff #s-name, .addstaff button { grid-column: 1 / -1; } .practice { top: 108px; } }
 @media print { .practice { display: none; } }
+
+#forgot { display: block; margin: 6px auto 0; font-size: 0.9rem; }
+#setup label { font-size: 0.9rem; font-weight: 600; margin-top: 12px; }

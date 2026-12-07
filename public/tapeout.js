@@ -12,8 +12,25 @@ const addrWord = (a) => a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
 const net = chip.netlist.slice(2);
 const DATA = "0x7bd3ac1d" + word(96) + word(chip.nIn) + word(chip.nOut) + word(net.length / 2) + net.padEnd(Math.ceil(net.length / 64) * 64, "0");
 const okb = (wei) => (Number(BigInt(wei)) / 1e18).toFixed(6) + " OKB";
-const rpc = (method, params) => wallet.request({ method, params });
-const read = (to, data, extra = {}) => rpc("eth_call", [{ to, data, ...extra }, "latest"]);
+const rpc = (method, params) => wallet.request({ method, params }); // the wallet: connect and send only
+// Reads go straight to X Layer's public nodes (first one, then the other): wallets often hide the real error
+// behind "Internal JSON-RPC error", and a read never needs the wallet.
+async function chain(method, params) {
+  let last;
+  for (const url of proof.anchor.rpcs) {
+    try {
+      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+      const body = await res.json();
+      if (body.error) throw Object.assign(new Error(body.error.message), { data: body.error.data, reverted: body.error.code === 3 });
+      return body.result;
+    } catch (error) {
+      if (error.reverted) throw error; // the contract said no: the other node will say the same
+      last = error;
+    }
+  }
+  throw last;
+}
+const read = (to, data, extra = {}) => chain("eth_call", [{ to, data, ...extra }, "latest"]);
 
 // count NAND and LATCH records: one token of each kind is burned per record
 const gates = { nand: 0, latch: 0 };
@@ -25,11 +42,14 @@ $("chip").textContent = `Chip: TAP-02, goal ${proof.goal}, ${chip.gates} gates (
   (chip.tapedOut ? `\nAlready live: circuit ${chip.circuitId} on ${chip.processor}` : "");
 
 function explain(error) {
-  const data = error?.data?.data || error?.data || "";
+  const data = error?.data?.data || error?.data?.originalError?.data || error?.data || "";
   if (typeof data === "string" && data.startsWith("0x03dee4c5")) { // ERC1155InsufficientBalance(sender, balance, needed, tokenId)
     const w = (i) => BigInt("0x" + data.slice(10 + 64 * i, 74 + 64 * i));
-    return `You need ${w(2)} of gate token #${w(3)} on this processor and have ${w(1)}.`;
+    return `You need ${w(2)} of gate token #${w(3)} (${w(3) === 0n ? "NAND" : "LATCH"}) and have ${w(1)}.`;
   }
+  if (typeof data === "string" && data.startsWith("0xe237d922")) return "Your gate tokens need approval for this processor first."; // ERC1155MissingApprovalForAll
+  if (error?.code === 4001) return "You cancelled it in your wallet.";
+  if (/OutOfFunds|insufficient funds/i.test(error?.message || "")) return "Not enough OKB in this wallet for the fee and gas.";
   return error?.message || String(error);
 }
 
@@ -56,12 +76,15 @@ $("check").onclick = async () => {
   $("needs").textContent = "Reading X Layer…";
   try {
     const fee = await read(to, "0xadfb2b69"); // TAPEOUT_FEE()
-    const bal = async (id) => BigInt(await read(to, "0x00fdd58e" + addrWord(account) + word(id))); // balanceOf(account, id)
-    const [nand, latch, okbBal] = [await bal(0), await bal(1), await rpc("eth_getBalance", [account, "latest"])];
+    // the gate tokens are an ERC1155 the processor names (0x36e07b61); NAND() is id 0 and LATCH() id 1 on it
+    const token = "0x" + (await read(to, "0x36e07b61")).slice(26);
+    const bal = async (id) => BigInt(await read(token, "0x00fdd58e" + addrWord(account) + word(id))); // balanceOf(account, id)
+    const [nand, latch, okbBal] = [await bal(0), await bal(1), await chain("eth_getBalance", [account, "latest"])];
     const lines = [
       `Fee: ${okb(fee)} (you have ${okb(okbBal)}, plus a little for gas)`,
-      `Gate token #0: need ${gates.nand}, you have ${nand}`,
-      `Gate token #1: need ${gates.latch}, you have ${latch}`,
+      `NAND gate tokens (#0): need ${gates.nand}, you have ${nand}`,
+      `LATCH gate tokens (#1): need ${gates.latch}, you have ${latch}`,
+      `Gate token contract: ${token}`,
     ];
     call = { from: account, to, data: DATA, value: "0x" + BigInt(fee).toString(16) };
     try {
@@ -87,7 +110,7 @@ $("send").onclick = async () => {
     let receipt = null;
     while (!receipt) {
       await new Promise((ok) => setTimeout(ok, 2000));
-      receipt = await rpc("eth_getTransactionReceipt", [hash]);
+      receipt = await chain("eth_getTransactionReceipt", [hash]).catch(() => null);
     }
     if (receipt.status !== "0x1") throw new Error("the transaction failed on chain: " + hash);
     $("result").textContent = `✓ Taped out as circuit #${expectedId} on ${tx.to}.\nTransaction ${hash}\n\nSet these on the server and restart it:\nCHIP_PROCESSOR=${tx.to}\nCHIP_ID=${expectedId}\nGOAL=${proof.goal}\n\nOn restart the server checks the chip on X Layer matches this netlist byte for byte.`;

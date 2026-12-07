@@ -23,6 +23,7 @@ async function readLog() {
 
 $("verify").onclick = async () => {
   const out = $("verify-out");
+  $("verify").classList.add("busy");
   out.textContent = "Checking, and reading X Layer…";
   try {
     const r = await verifyLog(await readLog(), proof);
@@ -37,6 +38,7 @@ $("verify").onclick = async () => {
   } catch (error) {
     out.textContent = "✗ " + error.message;
   }
+  $("verify").classList.remove("busy");
 };
 
 $("mine").onclick = async () => {

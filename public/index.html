@@ -16,7 +16,7 @@
     <section class="hidden" id="start">
       <div class="hero">
         <p class="eyebrow" id="cafe">Stamp card</p>
-        <h1>Collect stamps, get a treat.</h1>
+        <h1>Collect stamps, get a <span class="hl">treat.</span></h1>
         <p class="lead" id="pitch"></p>
         <button class="big" id="new">Start my card</button>
         <p class="muted">No app and no sign-up. Your card stays on this phone.</p>
@@ -40,6 +40,7 @@
         <p class="eyebrow">Stamp card</p>
         <h1 id="left"></h1>
         <div class="dots" id="dots" aria-label="stamps"></div>
+        <div class="bar" aria-hidden="true"><i id="bar"></i></div>
         <div class="qrbox">
           <p class="muted">Show this at the till after you pay</p>
           <img class="qr" id="qr" alt="Your card QR code">
@@ -71,5 +72,6 @@
     <p class="foot"><a href="/proof">How the stamp rule is kept fair</a></p>
   </main>
   <script src="card.js"></script>
+  <script src="fx.js"></script>
 </body>
 </html>

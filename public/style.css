@@ -20,12 +20,16 @@
 * { box-sizing: border-box; }
 html { font-size: 17px; -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100vh; font-family: var(--sans); line-height: 1.5; color: var(--text); background: var(--mist); }
-body.light { background: radial-gradient(520px 320px at 88% 6%, rgba(200, 245, 58, 0.35), transparent 70%), radial-gradient(460px 300px at 4% 40%, rgba(122, 74, 43, 0.08), transparent 70%), var(--mist); }
+body { font-variant-numeric: tabular-nums; --ink-fill: var(--text); }
+body.dark { --ink-fill: #ededf0; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+body.light::before { background: radial-gradient(min(520px, 80vw) at 88% 12%, rgba(200, 245, 58, 0.45), transparent 70%), radial-gradient(min(560px, 90vw) at 4% 70%, rgba(122, 74, 43, 0.12), transparent 70%), radial-gradient(min(420px, 70vw) at 55% 105%, rgba(200, 245, 58, 0.25), transparent 70%); }
+body.dark::before { background: radial-gradient(min(600px, 90vw) at 85% 0%, rgba(200, 245, 58, 0.14), transparent 65%), radial-gradient(min(500px, 80vw) at 0% 80%, rgba(200, 245, 58, 0.06), transparent 70%); }
+::selection { background: var(--lime); color: var(--lime-ink); }
 body.dark {
   color: #ededf0;
   background:
     repeating-linear-gradient(90deg, transparent 0 calc(25vw - 1px), rgba(255, 255, 255, 0.06) calc(25vw - 1px) 25vw),
-    radial-gradient(700px 380px at 85% -5%, rgba(200, 245, 58, 0.12), transparent 65%),
     var(--black);
 }
 
@@ -153,3 +157,101 @@ video { width: 100%; border-radius: 14px; background: #000; }
 @media (prefers-reduced-motion: reduce) { .dot.new { animation: none; } * { transition: none !important; } }
 .narrow { max-width: 440px; margin-left: auto; margin-right: auto; }
 @media (max-width: 560px) { .compact .tile { display: grid; grid-template-columns: 44px 1fr; column-gap: 14px; padding: 16px; } .compact .ico { grid-row: span 2; margin: 0; } .compact .tile p { margin: 0; } }
+
+/* ---------- Motion. Scroll focus, ink-in headings, glass, buttons and highlights follow MUSD Compass;
+   the small UI moments (stamp pop, progress, toast, spinner, arrow) follow the Jitter UI-kit style. ---------- */
+:root { --ease: cubic-bezier(0.16, 1, 0.3, 1); --spring: cubic-bezier(0.3, 1.5, 0.5, 1); }
+
+/* glass cards blur the light behind them */
+.tile, .panel { background-color: rgba(255, 255, 255, 0.62); border-color: rgba(255, 255, 255, 0.95); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
+.dark .tile, .dark .panel { background-color: rgba(20, 20, 22, 0.62); border-color: rgba(255, 255, 255, 0.08); }
+.tile { transition: transform 250ms var(--ease), border-color 0.2s, --gc 0.3s; }
+.tile:hover { transform: translateY(-4px); }
+
+/* cursor spotlight (fx.js moves it) */
+@property --gc { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@media (hover: hover) and (pointer: fine) {
+  .tile, .panel { background-image: radial-gradient(260px at var(--gx, 50%) var(--gy, 50%), var(--gc), transparent 70%); transition: transform 250ms var(--ease), border-color 0.2s, --gc 0.3s; }
+  .tile:hover, .panel:hover { --gc: rgba(200, 245, 58, 0.28); }
+  .dark .tile:hover, .dark .panel:hover { --gc: rgba(200, 245, 58, 0.12); }
+}
+
+/* key words framed like a selected object in a design tool */
+.hl { position: relative; isolation: isolate; white-space: nowrap; }
+.hl::before, .hl::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+.hl::before { inset: 0.22em -0.06em 0.04em; border: 1px solid rgba(120, 150, 20, 0.7); background: rgba(200, 245, 58, 0.45); }
+.dark .hl::before { border-color: rgba(200, 245, 58, 0.7); background: rgba(200, 245, 58, 0.14); }
+.hl::after { inset: calc(0.22em - 3px) calc(-0.06em - 3px) calc(0.04em - 3px); background: linear-gradient(var(--text), var(--text)) 0 0 / 6px 6px no-repeat, linear-gradient(var(--text), var(--text)) 100% 0 / 6px 6px no-repeat, linear-gradient(var(--text), var(--text)) 0 100% / 6px 6px no-repeat, linear-gradient(var(--text), var(--text)) 100% 100% / 6px 6px no-repeat; }
+.dark .hl::after { --text: var(--lime); }
+
+/* buttons: filled ones lift and catch the light; outline ones fill from the bottom */
+button, .button { position: relative; overflow: hidden; isolation: isolate; }
+button.go, button.big { box-shadow: 0 6px 22px rgba(140, 180, 20, 0.3); transition: transform 150ms, box-shadow 200ms, filter 0.15s; }
+button.go:not(:disabled):hover, button.big:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(140, 180, 20, 0.42); }
+button:not(:disabled):active { transform: scale(0.97); }
+button.go::before, button.big::before { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.6) 50%, transparent 65%); transform: translateX(-120%); pointer-events: none; }
+button.go:not(:disabled):hover::before, button.big:not(:disabled):hover::before { transform: translateX(120%); transition: transform 700ms; }
+button.alt, .button.alt { background-image: linear-gradient(var(--black), var(--black)); background-repeat: no-repeat; background-position: 0 100%; background-size: 100% 0; transition: background-size 300ms var(--ease), color 300ms, border-color 300ms; }
+button.alt:not(:disabled):hover, .button.alt:hover { background-size: 100% 100%; color: var(--white); border-color: var(--black); filter: none; }
+.dark button.alt, .loyalty button.alt { background-image: linear-gradient(var(--lime), var(--lime)); }
+.dark button.alt:not(:disabled):hover, .loyalty button.alt:not(:disabled):hover { color: var(--lime-ink); border-color: var(--lime); }
+button.big::after { content: "→"; margin-left: 0.5em; transition: transform 300ms var(--spring); }
+button.big:not(:disabled):hover::after { transform: translateX(5px); }
+button.busy { pointer-events: none; }
+button.busy::after { content: ""; width: 1em; height: 1em; margin-left: 0.6em; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* page open: hero lines rise out of a zoom blur, one after another */
+.hero > * { animation: rise 700ms var(--ease) backwards; }
+.hero > :nth-child(2) { animation-delay: 80ms; }
+.hero > :nth-child(3) { animation-delay: 160ms; }
+.hero > :nth-child(4) { animation-delay: 240ms; }
+.hero > :nth-child(5) { animation-delay: 320ms; }
+@keyframes rise { from { opacity: 0; filter: blur(10px); transform: translateY(18px) scale(0.97); } }
+
+/* a card that appears zooms into focus (start -> card, found card at the desk) */
+#card:not(.hidden) .loyalty, #found:not(.hidden) .loyalty { animation: zoom-in 650ms var(--ease) backwards; }
+@keyframes zoom-in { from { opacity: 0; filter: blur(12px); transform: scale(0.92) translateY(14px); } }
+
+/* stamp lands: pop plus a ring that bursts outward */
+.dot { position: relative; transition: background-color 300ms, border-color 300ms; }
+.dot.new { animation: pop 0.6s var(--spring); }
+.dot.new::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--lime); animation: ring 700ms var(--ease) forwards; }
+@keyframes ring { to { transform: scale(1.9); opacity: 0; } }
+
+/* progress toward the reward */
+.bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); margin: 12px 0 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--lime); transition: width 800ms var(--ease); }
+
+/* reward banner shimmers; good news slides up like a toast */
+.ready { position: relative; overflow: hidden; animation: zoom-in 500ms var(--ease) backwards; }
+.ready::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%); transform: translateX(-120%); animation: sweep 2.4s ease-in-out 600ms infinite; }
+@keyframes sweep { 60%, 100% { transform: translateX(120%); } }
+.msg:not(:empty) { animation: toast 420ms var(--ease); }
+@keyframes toast { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } }
+pre:not(:empty) { animation: toast 420ms var(--ease); }
+
+/* scroll: cards wait dim, soft and zoomed out, then come into focus; headings fill with ink left to right */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    main .tile, main .panel {
+      animation: focus-in linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry min(100%, 240px);
+    }
+    @media (forced-colors: none) {
+      main h2 {
+        background: linear-gradient(90deg, var(--ink-fill) 45%, color-mix(in srgb, var(--ink-fill) 18%, transparent) 55%) 0 0 / 220% 100% no-repeat;
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+        animation: ink-in linear both; animation-timeline: view(); animation-range: entry 30% cover 32%;
+      }
+    }
+  }
+}
+@keyframes focus-in { from { opacity: 0.3; filter: blur(var(--focus-blur, 8px)); transform: translateY(48px) scale(0.9); } }
+@keyframes ink-in { from { background-position: 100% 0; } }
+@media (max-width: 767px) { main { --focus-blur: 0px; } } /* blur while scrolling costs too much on phones */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; transition-delay: 0ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}

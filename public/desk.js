@@ -45,6 +45,7 @@ async function find(code) {
 
 async function act(action) {
   $("stamp").disabled = $("redeem").disabled = true;
+  $(action).classList.add("busy");
   try {
     const view = await api("/api/desk/" + action, { code: current });
     showCard(view);
@@ -55,6 +56,7 @@ async function act(action) {
     say("till-msg", error.message, "bad");
     find(current);
   }
+  $(action).classList.remove("busy");
 }
 
 async function loadReport() {

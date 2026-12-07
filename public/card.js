@@ -29,6 +29,7 @@ function show(view, offline) {
     d.textContent = i < view.count ? "☕" : "";
     return d;
   }));
+  $("bar").style.width = Math.min(100, (view.count / view.goal) * 100) + "%";
   $("code").textContent = view.code;
   $("forget-code").textContent = view.code;
   if (!offline) $("qr").src = `/api/cards/${encodeURIComponent(view.code)}/qr.svg`;

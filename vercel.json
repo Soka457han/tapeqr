@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app.mjs": { "includeFiles": "{public/**,netlist.mjs,verifier.mjs}", "maxDuration": 60 }
+  },
+  "crons": [{ "path": "/api/cron", "schedule": "0 3 * * *" }]
+}

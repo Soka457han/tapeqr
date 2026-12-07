@@ -1,33 +1,26 @@
-// Cards and the append-only stamp log. One process, small cafe: JSON files with sync writes.
-// shortcut: whole-file JSON for cards; move to SQLite when a cafe passes ~50k cards.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+// Cards and the append-only stamp log, on kv.mjs (Upstash on Vercel, a file locally).
+// The log is the record: card counts are always rebuilt from it, never stored on their own.
 import { createHash, createHmac, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign } from "node:crypto";
-import { join } from "node:path";
+import { kv, withLock } from "./kv.mjs";
 
-const dir = process.env.DATA_DIR || join(import.meta.dirname, "data");
-mkdirSync(dir, { recursive: true });
-const cardsFile = join(dir, "cards.json");
-const logFile = join(dir, "log.jsonl");
-const keyFile = join(dir, "signing-key.pem");
-const refKeyFile = join(dir, "ref-key");
-
-// Each log entry is signed by the cafe's server key, so a copy of the log can be checked offline.
-if (!existsSync(keyFile)) {
-  const { privateKey } = generateKeyPairSync("ed25519");
-  writeFileSync(keyFile, privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
+// Keys are made once, on first use, and kept in storage. "nx" means two cold starts can't both make one.
+async function once(name, make) {
+  await kv.set("key:" + name, make(), { nx: true });
+  return kv.get("key:" + name);
 }
-const privateKey = createPrivateKey(readFileSync(keyFile));
-export const publicKeyHex = createPublicKey(privateKey).export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
-
-// Card refs in the public log are keyed with a server secret, so nobody can brute-force codes from the log.
-if (!existsSync(refKeyFile)) writeFileSync(refKeyFile, randomBytes(32).toString("hex"), { mode: 0o600 });
-const refKey = readFileSync(refKeyFile, "utf8").trim();
-
-let cards = existsSync(cardsFile) ? JSON.parse(readFileSync(cardsFile, "utf8")) : {};
-const saveCards = () => {
-  writeFileSync(cardsFile + ".tmp", JSON.stringify(cards));
-  renameSync(cardsFile + ".tmp", cardsFile);
-};
+let keys = null;
+async function getKeys() {
+  if (keys) return keys;
+  const pem = await once("signing", () => generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }));
+  const privateKey = createPrivateKey(pem);
+  keys = {
+    privateKey,
+    publicKeyHex: createPublicKey(privateKey).export({ type: "spki", format: "der" }).subarray(-32).toString("hex"),
+    ref: await once("ref", () => randomBytes(32).toString("hex")), // keys the card refs, so codes can't be brute-forced from the log
+  };
+  return keys;
+}
+export const publicKeyHex = async () => (await getKeys()).publicKeyHex;
 
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // no 0/O, 1/I/L: read aloud at a counter
 export function normalizeCode(code) {
@@ -37,52 +30,61 @@ export function normalizeCode(code) {
 }
 export const prettyCode = (c) => c.slice(0, 4) + "-" + c.slice(4);
 // Public log shows this instead of the code, so the code stays the guest's secret.
-export const cardRef = (code) => createHmac("sha256", refKey).update(code).digest("hex").slice(0, 16);
+export const cardRef = async (code) => createHmac("sha256", (await getKeys()).ref).update(code).digest("hex").slice(0, 16);
 
-export function createCard() {
-  let code;
-  do code = Array.from(randomBytes(8), (b) => ALPHABET[b % ALPHABET.length]).join("");
-  while (cards[code]);
-  cards[code] = { created: new Date().toISOString() };
-  saveCards();
-  return code;
+export async function createCard() {
+  for (;;) {
+    const code = Array.from(randomBytes(8), (b) => ALPHABET[b % ALPHABET.length]).join("");
+    if (await kv.hget("cards", code)) continue;
+    await kv.hset("cards", code, JSON.stringify({ created: new Date().toISOString() }));
+    return code;
+  }
 }
-// Counts come from the log, never from cards.json: the log is the record, cards.json only holds profiles.
-const fresh = () => ({ count: 0, stamps: 0, redeemed: 0, lastStamp: null });
-const tally = new Map(); // ref -> counts
-function count(e) {
-  if (e.kind !== "action") return;
-  const t = tally.get(e.card) || fresh();
-  t.count = e.after;
-  if (e.action === "stamp") { t.stamps++; t.lastStamp = e.at; } else t.redeemed++;
-  tally.set(e.card, t);
+export async function getProfile(code) {
+  const raw = await kv.hget("cards", code);
+  return raw ? JSON.parse(raw) : null;
 }
-export const getCard = (code) => (cards[code] ? { ...cards[code], ...(tally.get(cardRef(code)) || fresh()) } : null);
-export const allCards = () => Object.keys(cards).map(getCard);
-export function setProfile(code, { name, phone4 }) {
-  Object.assign(cards[code], { name, phone4 });
-  saveCards();
+export async function allProfiles() {
+  return Object.entries(await kv.hgetall("cards")).map(([code, raw]) => ({ code, ...JSON.parse(raw) }));
+}
+export async function setProfile(code, { name, phone4 }) {
+  await kv.hset("cards", code, JSON.stringify({ ...(await getProfile(code)), name, phone4 }));
 }
 // Staff search when the guest has no code with them: first name and last 4 phone digits must both match.
-export const findCards = (name, phone4) =>
-  Object.entries(cards).filter(([, c]) => c.phone4 === phone4 && c.name?.toLowerCase() === name.toLowerCase()).map(([code]) => code);
+export async function findCards(name, phone4) {
+  return (await allProfiles()).filter((c) => c.phone4 === phone4 && c.name?.toLowerCase() === name.toLowerCase()).map((c) => c.code);
+}
+
+// One card's counts, rebuilt from the log.
+export function tally(log, ref) {
+  const t = { count: 0, stamps: 0, redeemed: 0, lastStamp: null };
+  for (const e of log) {
+    if (e.kind !== "action" || e.card !== ref) continue;
+    t.count = e.after;
+    if (e.action === "stamp") { t.stamps++; t.lastStamp = e.at; } else t.redeemed++;
+  }
+  return t;
+}
 
 // Log: each line = entry with prev hash, own hash and signature. Field order is fixed for hashing.
 export const LOG_FIELDS = ["seq", "at", "kind", "card", "staff", "action", "before", "after", "unlocked", "chip", "chain", "ref", "prev"];
 export const entryHash = (e) => createHash("sha256").update(JSON.stringify(LOG_FIELDS.map((k) => e[k] ?? null))).digest("hex");
+// shortcut: reads the whole log per request; fine for one cafe (thousands of lines), page it past ~50k.
+export const readLog = async () => (await kv.lrange("log")).map((line) => JSON.parse(line));
 
-let log = existsSync(logFile)
-  ? readFileSync(logFile, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line))
-  : [];
-log.forEach(count);
-export const readLog = () => log;
-
-export function appendLog(fields) {
-  const entry = { seq: log.length, at: new Date().toISOString(), ...fields, prev: log.at(-1)?.hash ?? "0".repeat(64) };
-  entry.hash = entryHash(entry);
-  entry.sig = sign(null, Buffer.from(entry.hash, "hex"), privateKey).toString("hex");
-  appendFileSync(logFile, JSON.stringify(entry) + "\n");
-  log.push(entry);
-  count(entry);
-  return entry;
+// Read the log, decide, append: all under one lock, so two tills can't both pass the same check.
+// decide(log) returns the fields to append, null to write nothing, or throws to refuse.
+export async function transact(decide) {
+  return withLock("log", async () => {
+    const log = await readLog();
+    const fields = await decide(log);
+    if (!fields) return null; // decide found nothing to write
+    const { privateKey } = await getKeys();
+    const entry = { seq: log.length, at: new Date().toISOString(), ...fields, prev: log.at(-1)?.hash ?? "0".repeat(64) };
+    entry.hash = entryHash(entry);
+    entry.sig = sign(null, Buffer.from(entry.hash, "hex"), privateKey).toString("hex");
+    await kv.rpush("log", JSON.stringify(entry));
+    return entry;
+  });
 }
+export const appendLog = (fields) => transact(() => fields);

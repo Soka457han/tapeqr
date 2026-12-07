@@ -1,0 +1,4 @@
+data/
+demo-video/
+node_modules/
+.env*
